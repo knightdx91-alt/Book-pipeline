@@ -12,7 +12,12 @@ conversion); then, only where total ink exceeds the cap, the shared grey of C/M/
 moved into K (grey-component replacement — visually neutral), and C/M/Y are scaled
 down only if that is not enough. Colours below the cap are untouched.
 
-    python3 tools/cmyk_flatten_tac.py <in.pdf> <out-CMYK-noicc.pdf> [--tac 225] [--dpi 300]
+    python3 tools/cmyk_flatten_tac.py <in.pdf> <out-CMYK-noicc.pdf> [--tac 225] [--dpi 300] [--match-tones]
+
+--match-tones: dark covers come out of the separation with their shadows squeezed together
+(mid-shadows ~10-15 levels darker), so dark figures merge into dark backgrounds on the proof.
+This measures that tone shift on the page itself and pre-compensates the RGB raster (hue kept,
+two passes) so the CMYK file reads with the design's own tonal range. Use it for any dark cover.
 
 Then verify:  python3 tools/check_upload_pdf.py cover <out.pdf>
 """
@@ -24,13 +29,48 @@ ap = argparse.ArgumentParser()
 ap.add_argument("src"); ap.add_argument("out")
 ap.add_argument("--tac", type=float, default=225.0)
 ap.add_argument("--dpi", type=int, default=300)
+ap.add_argument("--match-tones", action="store_true")
 a = ap.parse_args()
+
+def gs(dev, src, out):
+    subprocess.run(["gs", "-q", "-dNOPAUSE", "-dBATCH", "-dSAFER", f"-sDEVICE={dev}",
+                    f"-r{a.dpi}", "-dTextAlphaBits=4", "-dGraphicsAlphaBits=4",
+                    f"-sOutputFile={out}", src], check=True)
+
+def lum(rgb): return rgb @ np.array([0.299, 0.587, 0.114], dtype=np.float32)
+
+def shown(cmyk):  # how an uncalibrated viewer (and the IngramSpark proof) displays CMYK
+    return (1 - cmyk[..., :3]) * (1 - cmyk[..., 3:4])
 
 with tempfile.TemporaryDirectory() as td:
     tif = os.path.join(td, "sep.tif")
-    subprocess.run(["gs", "-q", "-dNOPAUSE", "-dBATCH", "-dSAFER", "-sDEVICE=tiff32nc",
-                    f"-r{a.dpi}", "-dTextAlphaBits=4", "-dGraphicsAlphaBits=4",
-                    f"-sOutputFile={tif}", a.src], check=True)
+    if not a.match_tones:
+        gs("tiff32nc", a.src, tif)
+    else:
+        png = os.path.join(td, "rgb.png")
+        gs("png16m", a.src, png)
+        rgb0 = np.asarray(Image.open(png).convert("RGB")).astype(np.float32) / 255.0
+        L0 = lum(rgb0)
+        rgb = rgb0
+        for _ in range(2):
+            pdf = os.path.join(td, "rgb.pdf")
+            Image.fromarray((rgb * 255 + 0.5).clip(0, 255).astype(np.uint8)).save(pdf, resolution=float(a.dpi))
+            gs("tiff32nc", pdf, tif)
+            Ls = lum(shown(np.asarray(Image.open(tif)).astype(np.float32) / 255.0))
+            Lr = lum(rgb)
+            # displayed level for each input level (binned median), then invert it
+            bins = np.linspace(0, 1, 65)
+            idx = np.clip(np.digitize(Lr.ravel(), bins) - 1, 0, 63)
+            med = np.array([np.median(Ls.ravel()[idx == i]) if (idx == i).sum() > 50 else np.nan for i in range(64)])
+            ctr = (bins[:-1] + bins[1:]) / 2
+            ok = ~np.isnan(med)
+            g = np.maximum.accumulate(med[ok])            # monotone: input level -> shown level
+            want = np.interp(L0, g, ctr[ok])               # input level that SHOWS as the design's L0
+            scale = np.where(L0 > 1e-3, want / np.maximum(L0, 1e-3), 1.0)
+            rgb = np.clip(rgb0 * np.clip(scale, 1.0, 2.5)[..., None], 0, 1)   # only ever lighten
+        pdf = os.path.join(td, "rgb.pdf")
+        Image.fromarray((rgb * 255 + 0.5).clip(0, 255).astype(np.uint8)).save(pdf, resolution=float(a.dpi))
+        gs("tiff32nc", pdf, tif)
     cmyk = np.asarray(Image.open(tif)).astype(np.float32) / 255.0
 
 c, m, y, k = (cmyk[..., i] for i in range(4))
