@@ -20,7 +20,7 @@ Ceilings (register-calibrated; override with flags):
   --max-fig    figurative markers per 1,000 words        (default 6.0)
   --max-long   share of sentences over 40 words, percent (default 18.0)
 """
-import re, sys, glob, argparse, statistics
+import os, re, sys, glob, argparse, statistics
 
 # Vehicle lexicon: nouns that read as a figurative VEHICLE when used as a predicate,
 # an "X of himself", an appositive, or a transformation target. Matched only inside a
@@ -81,6 +81,7 @@ def main():
     ap.add_argument("chapter", nargs="?")
     ap.add_argument("--max-fig", type=float, default=6.0)
     ap.add_argument("--max-long", type=float, default=18.0)
+    ap.set_defaults(**METAPHOR_DEFAULTS)
     a = ap.parse_args()
     files = sorted(glob.glob("manuscript/chapters/chapter-*.md"),
                    key=lambda x: int(re.findall(r"\d+", x)[0]))
@@ -108,6 +109,18 @@ def main():
                 print(f"     [{len(s.split())}w] {s[:88]}…")
     print("\nRESULT:", "clean." if not fails else f"{fails} chapter(s) over a ceiling.")
     sys.exit(1 if fails else 0)
+
+# ---- per-book settings -------------------------------------------------------------------------
+# This script is SHARED: every book carries a byte-identical copy (tools/sync_gates.py keeps them in
+# step with books/_template). A book's own choices live in tools/gate_config.py, which overrides the
+# defaults above. Never edit a book's copy of this script; edit gate_config.py, or the template.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+try:
+    from gate_config import *  # noqa: F401,F403
+except ImportError:
+    pass
+METAPHOR_DEFAULTS = globals().get("METAPHOR_DEFAULTS", {})   # e.g. {"max_fig": 5.0}
+
 
 if __name__ == "__main__":
     main()

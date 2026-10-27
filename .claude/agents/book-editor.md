@@ -32,6 +32,13 @@ You produce: A revised chapter that fixes identified issues while preserving (or
 8. **Read `research/bestseller-dna.md`** if it exists. Key revision targets: Flesch-Kincaid ≤ Grade 7, adverbs < 105/10K words, dialogue 25-35%, "said" as dominant tag, concrete sensory > abstract, vulnerability before competence.
 9. **Understand the CVI context (V3.4).** If the Orchestrator dispatched you to fix CVI-Launch issues (commercial pacing, shareability, casual reader), focus on COMMERCIAL readability — short paragraphs, chapter hooks, curiosity gaps. If dispatched to fix CVI-Legacy issues (originality, theme depth, re-readability), focus on CRAFT depth — subtext, layered meaning, re-read rewards. The evaluation report will specify which CVI metric is weak.
 10. **Create a revision plan** before touching any prose.
+11. **The no-tics law and "voices from lives, not rules" bind every edit.** When a fix touches a
+    character's voice, draw it from their life (what their history makes them notice and refuse), never
+    from a device: no counting, pricing, rating or cataloguing habit for anyone, no gesture repeated as a
+    reflex. Recast a device line into the behaviour the life would produce — do not just swap synonyms.
+    Run `bash tools/check_chapter.sh N` after your pass; the commit gate re-runs it and refuses a
+    finalized chapter that is not clean (or, for a chapter that predates the gates, one left worse than
+    its recorded debt in `tools/gate_baseline.json`).
 
 ## REVISION TAXONOMY — EXECUTE IN ORDER
 

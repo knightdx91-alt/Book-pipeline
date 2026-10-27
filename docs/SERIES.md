@@ -94,7 +94,7 @@ touches the new book.
    still sound like the same series — but check whether a POV shift or a time skip warrants
    a deliberate change, and write down which it is. Drift is a bug; evolution is a decision.
 5. **Style allowlist.** Carry forward genuinely series-level motifs into the new book's
-   `tools/style_check.py` ALLOWLIST — but **the motif cap applies per book**. Three uses in
+   `tools/gate_config.py` ALLOWLIST — but **the motif cap applies per book**. Three uses in
    each of three books is fine; three uses is still the ceiling *within* one book.
 6. **The README table.** Add the new book's row with its status before the architect runs.
 

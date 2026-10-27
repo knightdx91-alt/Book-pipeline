@@ -127,8 +127,8 @@ by `voice_wear_check.py`, `tic_report.py --gate` and the evaluator every chapter
 image and quote anchors; a CVI-Launch input.
 
 **UPDATE RULE** — pipeline improvements are made once, at the repo root (`.claude/` +
-`tools/`), so every book inherits them. The one exception is each book's `style_check.py`
-ALLOWLIST, which is book-specific by design.
+`tools/`), so every book inherits them. The one exception is each book's `tools/gate_config.py`
+(motif ALLOWLIST, world terms, narrator), which is book-specific by design.
 
 **Voice bank** — benchmark prose samples the book is aiming at, in three registers:
 controlled, breaking, and irrelevant-thought.

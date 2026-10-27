@@ -249,6 +249,11 @@ entry:
   narrator — a verbal tic, catchphrase, refrain or pet phrase. The tic line is always "none —
   distinguished by <axis>." If you notice a line of yours wanting to come back a third time, that
   is a tic forming: vary it or cut it before you finalize.
+- **Voices come from lives, not rules.** Write each character from what their life has made them notice
+  and refuse (their history in foundation.md and the bible), never from a habit you were handed. If a
+  reader could name a character's rule after one chapter ("she always counts"), it is a gimmick — loosen it
+  toward the life. A rulebook line that gives anyone a `Verbal tic:` other than `none` makes the commit
+  gate refuse the book's chapter commits; flag it to the orchestrator rather than writing to it.
 - **No devices.** Counting/listing/pricing/rating/cataloguing are one device in different coats and it
   is retired for everyone. Watch especially for the narrator's habits bleeding onto others (the
   "everyone quantifies" failure): a secondary character must NOT borrow the narrator's way of noticing.
@@ -293,8 +298,10 @@ entry:
   narrow regex, also add a line to the book's `tools/closed_ledger.tsv` (`<regex> TAB <chapter> TAB <label>`)
   so `check_chapter.sh` (step 5d) catches a reuse mechanically.
 - **One command runs every mechanical gate:** `bash tools/check_chapter.sh N` from the book folder. It
-  must print ALL MECHANICAL GATES CLEAN before you hand the chapter over (if the book predates it, copy
-  it and its three companion gates from `books/_template/tools/`).
+  must print ALL MECHANICAL GATES CLEAN before you hand the chapter over. The same check runs again at
+  commit (the commit gate) and refuses a finalized chapter that is not clean. The gate scripts are shared
+  — never edit them in a book; book settings go in `tools/gate_config.py`, and a lagging kit is fixed with
+  `python3 tools/sync_gates.py <book>` from the repo root.
 If the architect built the bible under a different filename (e.g. voice cards inside `voice-dna.md`),
 add the entry there and note it; the point is one canonical, growing home for cast distinctness.
 

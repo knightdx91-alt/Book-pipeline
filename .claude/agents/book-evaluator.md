@@ -505,6 +505,7 @@ The cycle-0 census also covers, by hand:
 - **The speaker's earlier chapters.** A habit at 2 in this chapter that the same speaker already used in an earlier chapter counts toward the cap.
 - **Syntax devices the voice-dna reserves to one speaker or bans in narration** (fronted objects such as "The walls I could not pack.", inverted questions, a dialect construction). Count every line, narration and speech, against who is allowed it. Hour of Ash Ch.33 and Ch.35 each carried a run of fronted objects that the continuity audit and every gate missed.
 - **Common-word phrases across the whole book.** `tic_report.py` skips phrases made only of stop-words, so "that was all", "left it where it was" and "unasked" can reach their 8th–11th use unseen. For each short stock phrase on the page, grep `manuscript/chapters/` for its earlier uses. At 3+ book-wide, vary it here and propose a ledger row closing it.
+- **Count states BY MEANING, not by phrase.** A walk-on's toothache noted as "the stone at his cheek", "his swollen jaw", "out of the working half of his mouth" and "wincing" is four notes of one state. Hour of Ash Ch.37: cycles 0–1 counted the phrases and missed a 7× toothache. Ch.35 and Ch.37 each lost two cycles to classes counted by wording.
 - **Each of your own fix swaps, before you hand them over.** Check that a swap does not create a new double within ~40 lines (Ch.28 cycle 1: two of the cycle-0 swaps did).
 
 ### 7 Problem Types

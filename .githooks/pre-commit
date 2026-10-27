@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Book pipeline quality gate — runs on EVERY commit, whoever makes it (session, sub-agent, scheduled
+# loop, person). Installed by `git config core.hooksPath .githooks` (SessionStart hook, tools/install.sh).
+# All logic lives in tools/chapter_gate.py; see docs/QUALITY-GATES.md → "The commit gate".
+exec python3 "$(git rev-parse --show-toplevel)/tools/chapter_gate.py" precommit

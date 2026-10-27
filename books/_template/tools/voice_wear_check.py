@@ -234,5 +234,17 @@ def main():
     print("=" * 70)
     return 0
 
+# ---- per-book settings -------------------------------------------------------------------------
+# This script is SHARED: every book carries a byte-identical copy (tools/sync_gates.py keeps them in
+# step with books/_template). A book's own choices live in tools/gate_config.py, which overrides the
+# defaults above. Never edit a book's copy of this script; edit gate_config.py, or the template.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+try:
+    from gate_config import *  # noqa: F401,F403
+except ImportError:
+    pass
+BOOK_WIDE_RETIRED = BOOK_WIDE_RETIRED + list(globals().get("EXTRA_RETIRED", []))
+
+
 if __name__ == '__main__':
     sys.exit(main())

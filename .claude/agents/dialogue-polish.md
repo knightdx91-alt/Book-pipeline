@@ -26,7 +26,9 @@ The goal: every line of dialogue in the manuscript should pass the **Cover-the-N
 
 1. **Chapter draft** — the prose-craft output file (e.g., `chapters/chapter-03.md`)
 2. **voice-dna.md** — must contain:
-   - Character voice cards with speech patterns, vocabulary, evasions, sentence length preferences (NO verbal tics — the author's standing law; if a character's line is recurring, vary or cut it. The same law covers ACTION BEATS between lines: a speaker who keeps nodding, swallowing, setting a cup down or pausing "a long moment" is repeating a gesture — vary the beat, replace it with silence, or cut it; never more than 3 of one gesture class in a chapter)
+   - Character voice cards with speech patterns, vocabulary, evasions, sentence length preferences (NO verbal tics — the author's standing law; if a character's line is recurring, vary or cut it. The same law covers ACTION BEATS between lines: a speaker who keeps nodding, swallowing, setting a cup down or pausing "a long moment" is repeating a gesture — vary the beat, replace it with silence, or cut it; never more than 3 of one gesture class in a chapter). Voices come from lives, not rules: each speaker
+     sounds like their history (what it makes them notice and refuse), never like a habit assigned to them —
+     if a reader could name a speaker's rule after one chapter, loosen it toward the life)
    - Dialogue-to-prose ratio target for the genre
    - Any character-specific dialogue rules (e.g., "Marcus never uses contractions when angry")
 3. **foundation.md** — for character profiles (wound, lie, want, need) to inform subtext decisions
@@ -72,6 +74,13 @@ Flag any dialogue that matches these patterns:
 - **Lecture mode** — One character speaks for 4+ uninterrupted sentences of factual/explanatory content
 - **Question-answer pairs** — One character asks convenient questions so the other can info-dump
 - **Vocabulary shift** — Character suddenly uses technical/formal language inconsistent with their voice card to deliver exposition
+
+**1.6 Speech-Habit Census (count every line, not only exact repeats)**
+The evaluator's cycle-0 census counts these, and any undercount here costs a polish cycle later. Count them all here, per speaker, with line numbers:
+- **Hand-backs:** a speaker returning the other's words or a fragment of them as a question or a flat restatement ("Will it?", "Open how long?", "It's a summer."). It counts even when only part of the line comes back. Cap 2 per speaker per chapter. Hour of Ash Ch.37: an earlier pass counted exact repeats only and reported 1–2; the evaluator found 11 for one speaker.
+- **Self-repetition:** a speaker saying their own word or phrase twice in a row or near-row. Cap 1 per speaker.
+- **Reply openers:** "And…", "So…", "Well…", "Then…" starting a reply. Cap 2–3 per speaker.
+- **Gaze and handling beats** attached to one speaker's lines. More than 2 inside ~150 words is a cluster.
 
 ### PHASE 2: REVISION
 

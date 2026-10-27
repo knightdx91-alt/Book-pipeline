@@ -69,8 +69,10 @@ mkdir -p "$DEST"/{research,manuscript/chapters,evaluations/continuity,feedback,d
 [[ -f "$TPL/tools/voice_wear_check.py" ]]&& cp "$TPL/tools/voice_wear_check.py" "$DEST/tools/voice_wear_check.py"
 [[ -f "$TPL/tools/tic_report.py" ]]      && cp "$TPL/tools/tic_report.py"      "$DEST/tools/tic_report.py"
 # The rest of the per-chapter gate kit (proven on The Hour of Ash): figurative load + sentence shape,
-# rhythm, show/tell, the one-command gate runner, and the reading-copy PDF builder.
-for t in metaphor_check.py rhythm_check.py show_tell_check.py closed_check.py closed_ledger.tsv check_chapter.sh build_pdf.py; do
+# rhythm, show/tell, the one-command gate runner, the reading-copy PDF builder, and gate_config.py —
+# the ONLY gate file a book edits (the scripts stay identical to the template; tools/sync_gates.py).
+for t in metaphor_check.py rhythm_check.py show_tell_check.py closed_check.py closed_ledger.tsv check_chapter.sh build_pdf.py \
+         gate_config.py echo_grandfathered.txt; do
   [[ -f "$TPL/tools/$t" ]] && cp "$TPL/tools/$t" "$DEST/tools/$t"
 done
 chmod +x "$DEST/tools/check_chapter.sh" 2>/dev/null || true

@@ -138,6 +138,8 @@ print(G + f"{len(names)} agents well-formed; every orchestrator dispatch resolve
 PY
 [ $? -ne 0 ] && FAIL=$((FAIL+1))
 
+if [ "$(git -C "$ROOT" config core.hooksPath 2>/dev/null)" = ".githooks" ]; then ok "commit gate on (core.hooksPath = .githooks)"
+else warn "commit gate NOT wired — run: git config core.hooksPath .githooks (or bash tools/install.sh)"; fi
 [ -d "$ROOT/books/_template" ] && ok "books/_template/" || bad "books/_template/ missing — new-book.sh cannot scaffold"
 for t in style_check.py grammar_check.py voice_wear_check.py tic_report.py metaphor_check.py rhythm_check.py show_tell_check.py closed_check.py closed_ledger.tsv check_chapter.sh build_pdf.py; do
   [ -f "$ROOT/books/_template/tools/$t" ] || bad "books/_template/tools/$t missing — new books would ship without that gate"
@@ -217,9 +219,35 @@ PY
     && ok "character-bible.md present" \
     || warn "no character-bible.md — chapter writes are blocked until it exists; run: bash tools/ensure-character-bible.sh ${d#$ROOT/} and populate it (docs/CHARACTER-BIBLE.md)"
 
-  for f in tools/style_check.py tools/grammar_check.py tools/voice_wear_check.py tools/tic_report.py; do
-    [ -f "$d/$f" ] && ok "$f" || warn "$f missing — copy it from books/_template/"
-  done
+  # The gate kit must match books/_template (chapter commits are refused until it does).
+  if python3 "$ROOT/tools/sync_gates.py" --check "$d" >/dev/null 2>&1; then
+    ok "gate kit current with books/_template (settings in tools/gate_config.py)"
+  else
+    bad "gate kit lags books/_template — chapter commits are refused; run: python3 tools/sync_gates.py ${d#$ROOT/}"
+  fi
+  # Standards the commit gate also enforces: no rulebook gives a character a tic; a small capped allowlist.
+  local tl
+  tl="$(python3 - "$d" "$ROOT" <<'PY'
+import sys; sys.path.insert(0, sys.argv[2] + "/tools")
+import os, chapter_gate as g
+n = 0
+for f in g.RULEBOOKS:
+    p = os.path.join(sys.argv[1], f)
+    if os.path.exists(p):
+        n += len(g.tic_lines(open(p).read()))
+print(n)
+PY
+)"
+  [ "${tl:-0}" -eq 0 ] && ok "no rulebook gives a character a verbal tic" \
+    || warn "$tl 'Verbal tic' line(s) in voice-dna/foundation/character-bible — the no-tics law; chapter commits are refused until they are rewritten as worldview/syntax/evasion/physicality drawn from each life"
+  local al
+  al="$(python3 -c "import sys; sys.path.insert(0, '$d/tools'); import gate_config as c; print(len(c.ALLOWLIST))" 2>/dev/null || echo 0)"
+  [ "${al:-0}" -le 5 ] && ok "motif allowlist: $al (cap 5)" || warn "motif ALLOWLIST holds $al phrases (cap 5) — tools/gate_config.py"
+  if [ -f "$d/tools/gate_baseline.json" ]; then
+    local debt; debt="$(python3 -c "import json; print(len(json.load(open('$d/tools/gate_baseline.json')).get('chapters', {})))" 2>/dev/null || echo 0)"
+    [ "${debt:-0}" -eq 0 ] && ok "no finalized chapter carries gate debt" \
+      || warn "$debt finalized chapter(s) predate the gates and carry recorded debt (tools/gate_baseline.json) — revise toward ALL CLEAN"
+  fi
 
   local n; n=$(ls "$d"/manuscript/chapters/chapter-*.md 2>/dev/null | wc -l | tr -d ' ')
   if [ "$n" -gt 0 ]; then

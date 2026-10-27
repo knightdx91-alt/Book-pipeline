@@ -258,3 +258,18 @@ if [ "${REQUIRE_CHARACTER_BIBLE:-on}" = "on" ] && [ -x "$REPO/tools/ensure-chara
     printf '%s\n' "$NO_BIBLE" | sed 's/^/     - /'
   fi
 fi
+
+# ---------------------------------------------------------------------------
+# 8) The commit gate. Point git at .githooks so tools/chapter_gate.py runs on EVERY commit, and say
+#    if any book's gate kit lags the template (its chapter commits are refused until it is synced).
+#    Switch: CHAPTER_GATES in .claude/pipeline.conf.
+# ---------------------------------------------------------------------------
+if [ "${CHAPTER_GATES:-enforce}" != "off" ] && [ -f "$REPO/.githooks/pre-commit" ]; then
+  git -C "$REPO" config core.hooksPath .githooks 2>/dev/null || true
+  STALE="$(python3 "$REPO/tools/sync_gates.py" --check --all 2>/dev/null | grep '^STALE' || true)"
+  if [ -n "$STALE" ]; then
+    echo "🛑 Books whose gate kit lags books/_template (chapter commits refused until synced —"
+    echo "   python3 tools/sync_gates.py --all):"
+    printf '%s\n' "$STALE" | sed 's/^/     - /'
+  fi
+fi

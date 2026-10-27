@@ -39,6 +39,15 @@
             "command": "$CLAUDE_PROJECT_DIR/.claude/hooks/require-character-bible.sh"
           }
         ]
+      },
+      {
+        "matcher": "Bash|Write|Edit|MultiEdit|.*push_files.*|.*create_or_update_file.*|.*delete_file.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "$CLAUDE_PROJECT_DIR/.claude/hooks/protect-gates.sh"
+          }
+        ]
       }
     ]
   }

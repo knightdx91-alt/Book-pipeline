@@ -73,7 +73,8 @@ That's inflation, and it violates the +0.5 rule. Challenge it: ask for the cited
 evidence per dimension and re-evaluate.
 
 **style_check.py fails on a phrase I use on purpose.**
-Add it to the ALLOWLIST in that book's `tools/style_check.py` — but note the **motif cap**:
+Add it to the ALLOWLIST in that book's `tools/gate_config.py` (never edit the gate scripts — they are
+shared; `tools/sync_gates.py` would overwrite the change) — but note the **motif cap**:
 allowlisting exempts a phrase from the generic repeat check while still holding it to 3
 uses per book. If you genuinely need more for one load-bearing image, use
 `("phrase", N)` — sparingly. If several motifs need raising, the prose has a tic problem,
@@ -168,3 +169,18 @@ The assembled manuscript isn't using `CHAPTER ONE` headings — that's the forma
 **`collect_completed.py --check` exits 1.**
 `completed-books/` is stale against the current builds. Re-run without `--check`. Never
 hand-edit that folder — it's generated precisely so staleness is detectable.
+
+**The commit was refused by the CHAPTER GATE.**
+`tools/chapter_gate.py` (the git pre-commit hook) found a finalized chapter that is not clean, a
+legacy chapter made worse, a book whose gate kit lags the template, or a rulebook that gives a
+character a verbal tic. The message names each one. Fix the chapter (book-editor on the failing
+gates, then `bash books/<slug>/tools/check_chapter.sh N`) and commit again. Do not go around it:
+`--no-verify`, `core.hooksPath` changes and GitHub-API commits are blocked. To see every
+chapter's verdict without committing: `python3 tools/chapter_gate.py check books/<slug>`. A chapter
+you are still drafting is never blocked: leave it out of STATE.yaml `chapters.completed` until it
+passes.
+
+**"gate kit lags books/_template".**
+Someone edited a gate script inside a book, or the template changed. Run
+`python3 tools/sync_gates.py books/<slug>` (or `--all`) and commit. Book-specific settings belong
+in `tools/gate_config.py`, which the sync never touches.

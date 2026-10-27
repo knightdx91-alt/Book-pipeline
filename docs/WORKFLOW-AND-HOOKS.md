@@ -53,6 +53,8 @@ model reads that file every session. Contradicting yourself between `CLAUDE.md` 
 | `PIPELINE_MAXTURNS` | integer (default 120) | Sub-agent turn budget |
 | `INSTALL_GLOBAL_AGENTS` | `auto` (default) / `off` | Whether the hook deploys agents to `~/.claude/agents` |
 | `REQUIRE_CHARACTER_BIBLE` | `on` (default) / `off` | Block chapter writes for a book with no `character-bible.md` (see `docs/CHARACTER-BIBLE.md`) |
+| `CHAPTER_GATES` | `enforce` (default) / `off` | The commit gate: every commit runs `tools/chapter_gate.py` (see `docs/QUALITY-GATES.md` → "The commit gate"). Only the author sets `off`, by hand |
+| `GENESIS_FLOOR` | number (default 8.5) | The STATE.yaml score a chapter needs before it can be finalized |
 
 **`AGENT_SOURCE=repo` keeps your fork self-contained** — the agents come from this repo's
 own `.claude/agents/`, which carry every improvement made under the UPDATE RULE. Setting it
@@ -75,10 +77,21 @@ mid-revision and the chapter looks finished when it isn't.
    still loaded for this project either way.
 3. Verifies both agent locations and reports anything missing.
 4. Lists any book folder with no `character-bible.md` (when `REQUIRE_CHARACTER_BIBLE=on`).
+5. Points git at `.githooks/` (`core.hooksPath`), so the commit gate runs on every commit,
+   and lists any book whose gate kit lags `books/_template/tools` (when `CHAPTER_GATES=enforce`).
 
 A second PreToolUse hook, `require-character-bible.sh`, runs on Write/Edit/MultiEdit: it blocks
 writing a manuscript chapter for a book that has no `character-bible.md`, with the command to
 create one (`bash tools/ensure-character-bible.sh <book-dir>`). Everything else passes through.
+
+A third, `protect-gates.sh`, keeps the commit gate from being gone around: it blocks
+`git commit --no-verify` / `-n`, changing `core.hooksPath`, removing `.githooks/`, committing to
+this repo through the GitHub API (`push_files` / `create_or_update_file` / `delete_file`
+never run git hooks), and any session edit that sets `CHAPTER_GATES="off"`.
+
+**The commit gate is a git hook, not a Claude hook,** so it holds for every commit whoever
+makes it: a session, a sub-agent, a scheduled loop, or you at a terminal. Drafts are reported
+and never blocked; a finalized chapter must be clean. Full rules in `docs/QUALITY-GATES.md`.
 
 In a **remote (web)** session it additionally installs the build toolchain (`reportlab`,
 `pillow`, Ghostscript, `language-tool-python` — the ~250MB LanguageTool engine downloads

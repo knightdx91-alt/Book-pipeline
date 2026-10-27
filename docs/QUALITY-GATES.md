@@ -106,8 +106,10 @@ structure, the bible caps tics. The scan is the backstop.
 
 ## The mechanical gates
 
-Per-book scripts in `books/<slug>/tools/`. They are deterministic, they gate by exit code,
-and they catch what judgement misses across a whole manuscript.
+Scripts in `books/<slug>/tools/`. They are deterministic, they gate by exit code, and they
+catch what judgement misses across a whole manuscript. Every book carries a **byte-identical
+copy** of the same kit (see "One kit, every book" below); a book's own choices live in its
+`tools/gate_config.py`, never in the scripts.
 
 ### `style_check.py`
 
@@ -122,7 +124,7 @@ python3 books/<slug>/tools/style_check.py --max-simile 4
 - **Simile/metaphor load** — markers per 1,000 words against a ceiling.
 - Reports adverb (-ly) and em-dash density per chapter.
 
-**The ALLOWLIST is per-book** and is the one pipeline file that is *not* shared — your
+**The ALLOWLIST is per-book** and lives in the book's `tools/gate_config.py` (below) — your
 deliberate motifs are yours. It is also **a capped registry, not an exemption**:
 
 > **The motif cap.** No signature narrative phrase may recur more than **3 times across a
@@ -274,6 +276,68 @@ Proven on *The Hour of Ash* and seeded into every book by `new-book.sh`:
   `ALL MECHANICAL GATES CLEAN`.
 - **`build_pdf.py`** — a 6×9 reading-copy PDF of the chapters so far (`--upto N`); title from STATE.yaml.
 
+### One kit, every book — `gate_config.py` and `sync_gates.py`
+
+The gate scripts are the pipeline's, so every book runs the same standard — the one proven
+on *The Hour of Ash*. A book never edits its copy of a script. Everything book-specific goes
+in **`books/<slug>/tools/gate_config.py`**: the motif `ALLOWLIST` (≤5, cap 3 each) and its
+`MOTIFS` / `SELF_REPEAT_ALLOW` mirrors, `WORLD_TERMS` (proper nouns the story cannot avoid),
+the narrator's `CREDENTIAL_PATTERNS`, `DEFAULT_POV`, `EXTRA_RETIRED` phrases, and — only on
+an author ruling recorded in STATE.yaml — threshold overrides (`STYLE_DEFAULTS`,
+`METAPHOR_DEFAULTS`).
+
+```bash
+python3 tools/sync_gates.py --all              # bring every book's kit to books/_template/tools
+python3 tools/sync_gates.py --check --all      # report books that lag (exit 1)
+python3 tools/sync_gates.py books/<slug>       # one book
+```
+
+To improve a gate, edit `books/_template/tools/<script>`, run `sync_gates.py --all`, and commit
+the template and the books together — the commit gate refuses a template change that has not
+reached every book. A book written before `gate_config.py` existed gets one on its first sync,
+built from its old scripts. Old "deliberate motif" and per-character device lists are *not*
+carried over as exemptions (under the no-tics law they are the habits the gates catch); they
+are left in `gate_config.py` as migration notes for the reviser, and a book's looser old
+threshold is replaced by the standard.
+
+## The commit gate — checked on every commit, no matter who commits
+
+The agents are told to run `check_chapter.sh`; the commit gate makes it impossible to skip.
+`.githooks/pre-commit` runs **`tools/chapter_gate.py`** on every commit — a session, a
+sub-agent, a scheduled loop or a person at a terminal — because git runs it, not the model.
+The SessionStart hook and `tools/install.sh` point git at it (`core.hooksPath = .githooks`),
+and `bash tools/doctor.sh` says if it is not wired.
+
+For each book with staged chapter work it checks, against the **staged** text:
+
+| What | Blocks when |
+|---|---|
+| The book's gate kit | it lags `books/_template/tools` (run `sync_gates.py`) |
+| The rulebooks | `character-bible.md` is missing, or `voice-dna.md` / `foundation.md` / `character-bible.md` gives any character a `Verbal tic:` other than `none` |
+| A **finalized** chapter (listed in STATE.yaml `chapters.completed`) that changed | `check_chapter.sh N` is not ALL CLEAN — or, for a chapter finalized before these gates, it is *worse* than its recorded debt |
+| A chapter **newly added** to `chapters.completed` | no `evaluations/chapter-N-eval.md`, or its STATE.yaml score is under the Genesis Floor (`GENESIS_FLOOR`, 8.5) |
+| Chapter files outside `manuscript/chapters/chapter-N.md` | always — the gates cannot read them there |
+
+**Drafts are never blocked.** A chapter not yet in `chapters.completed` is checked and
+reported on every commit, so a loop can checkpoint freely; the block lands the moment it is
+finalized. A pure renumbering (same text, new number) is not re-checked.
+
+**Legacy debt ratchets down only.** A book whose chapters were finalized before the current
+gates records their state once (`python3 tools/chapter_gate.py baseline books/<slug>`) in
+`tools/gate_baseline.json` — per chapter, the failing gate lines, cross-chapter echoes and
+book-wide recurring phrases. From then on a revision may leave a legacy chapter no better,
+but never worse; every improvement is written back and staged automatically; a chapter that
+reaches ALL CLEAN leaves the file for good; and a commit that loosens the file is refused.
+
+Going around it is blocked too: `protect-gates.sh` (PreToolUse) refuses `git commit
+--no-verify` / `-n`, any change to `core.hooksPath`, removing `.githooks`, committing to this
+repo through the GitHub API (those calls never run git hooks), and setting
+`CHAPTER_GATES="off"` — that switch in `.claude/pipeline.conf` is the author's alone.
+
+```bash
+python3 tools/chapter_gate.py check books/<slug> [N …]   # the same verdicts on the working tree, any time
+```
+
 ### The figurative-restraint standard (pipeline default)
 
 The architect writes these into every `voice-dna.md`; the writer drafts under them; the gates and
@@ -344,7 +408,7 @@ polishes chapters, and no amount of chapter polish fixes a spine.
 ```bash
 # per chapter, after the agent loop — every gate in one command (non-zero exit = not clean)
 bash books/<slug>/tools/check_chapter.sh N
-git add -A && git commit -m "finalize chapter N"
+git add -A && git commit -m "finalize chapter N"   # the commit gate re-runs every check on the staged text
 
 # every chapter (the drift policy proven on The Hour of Ash)
 #   entity-tracker UPDATE, continuity-guardian audit of the new chapter against ALL prior chapters

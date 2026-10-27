@@ -117,6 +117,7 @@ def scan():
                          "('I would learn', 'the last time I would', etc). Pipeline default 0 (banned; "
                          "the standard proven on The Hour of Ash). -1 = informational only, N to allow N "
                          "— relax it only by an author ruling recorded in STATE.yaml.")
+    ap.set_defaults(**STYLE_DEFAULTS)
     args = ap.parse_args()
     motif_caps = _motif_caps(args.motif_cap)
 
@@ -273,6 +274,19 @@ def scan():
     print(f"RESULT: {problems} issue(s) flagged." if problems else "RESULT: clean.")
     print("=" * 70)
     return 1 if problems else 0
+
+
+# ---- per-book settings -------------------------------------------------------------------------
+# This script is SHARED: every book carries a byte-identical copy (tools/sync_gates.py keeps them in
+# step with books/_template). A book's own choices live in tools/gate_config.py, which overrides the
+# defaults above. Never edit a book's copy of this script; edit gate_config.py, or the template.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+try:
+    from gate_config import *  # noqa: F401,F403
+except ImportError:
+    pass
+FORESHADOW_RE = [re.compile(p, re.I) for p in FORESHADOW_PATTERNS]
+STYLE_DEFAULTS = globals().get("STYLE_DEFAULTS", {})   # e.g. {"max_emdash": 6} — argparse dest names
 
 
 if __name__ == "__main__":

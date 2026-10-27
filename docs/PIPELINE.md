@@ -153,7 +153,7 @@ books/<slug>/
 ├── evaluations/          # per-chapter evals, disruption/dialogue/hook reports, continuity/
 ├── feedback/progress.md  # the human-readable resume point
 ├── delivery/             # editorial package + production files
-└── tools/                # this book's style_check.py + grammar_check.py (ALLOWLIST is per-book)
+└── tools/                # the shared gate kit + gate_config.py (this book's ALLOWLIST/world terms/narrator)
 ```
 
 **`STATE.yaml` and `ENTITY_STATE.yaml` do different jobs and are not interchangeable.**

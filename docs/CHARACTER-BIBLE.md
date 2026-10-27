@@ -104,6 +104,30 @@ What this means in practice:
   characters is the failure that makes everyone sound alike, and it is nearly invisible
   from inside a single chapter — which is why the gate is book-wide, every chapter.
 
+### Voices come from lives, not rules
+
+Proven on *The Hour of Ash* (author guard, 2026-10-24), and the reason the no-tics law
+works instead of leaving a cast flat: **every voice comes out of the person's life** — their
+background, their work, what they want, what they have survived, and therefore what they
+notice and what they will not say. A woman raised hidden in a castle notices who can see her
+and where the doors are; a man who spent years waiting for a body that would not change
+notices bodies and who is watching his. Neither needs to count anything.
+
+- **Derive, don't assign.** Build each card's four axes from the character's history in
+  foundation.md / the story bible. If a card records a habit (how someone compares things,
+  or never does), it says *why*, from the life: "never compares aloud — he survived by
+  reading ground literally". A habit with no reason in the life is a tic in disguise.
+- **The nameable-rule test** (every evaluation): if a reader could state a character's rule
+  after one chapter — "she always counts", "he never answers straight", "she prices
+  everything" — it has become a gimmick. Loosen it back toward the life it came from.
+- **Nobody comments on another character's habit** (that is the narrator pointing at the
+  device), and no new character, walk-ons included, is given an invented figurative habit to
+  fill a slot.
+- **Enforced at commit.** A `voice-dna.md`, `foundation.md` or `character-bible.md` that
+  gives any character a `Verbal tic:` other than `none` makes the commit gate refuse that
+  book's chapter commits until the line is rewritten as worldview, syntax, evasion and
+  physicality drawn from the life ([QUALITY-GATES.md](QUALITY-GATES.md) → "The commit gate").
+
 ### The Amelia Lesson
 
 Named after the book where it happened, and kept in the template so it doesn't happen

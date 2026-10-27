@@ -26,7 +26,9 @@ git config user.name Claude
 The 12 `book-*` agents, `/gemini-second-opinion` + `/grok-second-opinion`, and APODICTIC live
 in the **repo root** `.claude/` + `tools/` and load automatically each session. This book uses
 them directly — nothing to clone or copy in. Improvements go to the **root**, per the repo
-UPDATE RULE; the only per-book pipeline file is this book's `tools/style_check.py` ALLOWLIST.
+UPDATE RULE; the only per-book pipeline file is this book's `tools/gate_config.py` (motif
+ALLOWLIST, world terms, narrator). Never edit the gate scripts in `tools/` — they are identical in
+every book and kept current by `python3 tools/sync_gates.py`.
 
 Full reference: `docs/PIPELINE.md`. Character bible: `docs/CHARACTER-BIBLE.md`.
 
@@ -45,8 +47,8 @@ books/<slug>/
 ├── evaluations/               # per-chapter eval reports + continuity/ audits
 ├── feedback/progress.md       # exact resume point
 ├── delivery/                  # editorial package + production files
-└── tools/                     # the gate kit: check_chapter.sh runs them all; edit style_check.py
-                               # ALLOWLIST for this book's motifs, and set DEFAULT_POV in voice_wear_check.py
+└── tools/                     # the gate kit: check_chapter.sh runs them all. Edit ONLY gate_config.py
+                               # (ALLOWLIST, WORLD_TERMS, DEFAULT_POV…); the scripts are shared
 ```
 If this book is part of a series, it sits under `books/<series-slug>/<book-slug>/` and also
 answers to the series bible — see `docs/SERIES.md`.
@@ -62,7 +64,10 @@ answers to the series bible — see `docs/SERIES.md`.
    → disruptor → entity-tracker UPDATE + continuity-guardian audit (EVERY chapter, against all
    prior chapters) → editor repair → `tools/check_chapter.sh N` → evaluate → quality gate →
    sync the character bible's SPENT / CLOSED lists to the final page.
-4. Commit per chapter: `git add -A && git commit -m "genesis: finalize chapter N"`.
+4. Commit per chapter: `git add -A && git commit -m "genesis: finalize chapter N"`. The commit
+   gate re-runs every check on the staged text: a chapter listed in STATE.yaml
+   `chapters.completed` must be clean and, when newly finalized, have its eval file and a score
+   ≥ 8.5. Drafts are never blocked, so checkpoint freely. If it refuses, fix the chapter.
 
 ## Quality gates (all must pass before a chapter is "done")
 - **Genesis Floor ≥ 8.5** (book-evaluator); below → book-editor polish loop (max 5).
@@ -70,7 +75,7 @@ answers to the series bible — see `docs/SERIES.md`.
   `ALL MECHANICAL GATES CLEAN` (it exits non-zero otherwise).
 - **Style check** — `python3 tools/style_check.py` clean: simile ≤4/1k, em-dash ≤4 per chapter
   (absolute), **foreshadowing 0** (pipeline default), no NEW cross-chapter repeated phrase (add
-  deliberate motifs to ALLOWLIST), tics under ceiling.
+  deliberate motifs to ALLOWLIST in `tools/gate_config.py`), tics under ceiling.
 - **Figurative restraint (pipeline standard)** — characterizing comparisons only, never analytical;
   ≤1 "as if/as though" per chapter; no comparison used twice in the book; no metaphor-stacking or
   closing aphorism; `python3 tools/metaphor_check.py N` under its ceilings. Full list:
@@ -86,6 +91,10 @@ answers to the series bible — see `docs/SERIES.md`.
   no character, narrator included, carries a verbal tic, catchphrase, refrain or device.
   `python3 tools/voice_wear_check.py` (self-repetition FAILS) and `python3 tools/tic_report.py
   --gate` (any non-allowlisted phrase 3+ times book-wide FAILS) run every chapter.
+- **Voices from lives, not rules** — each character's voice is derived from their history (what
+  they notice and refuse because of what they have lived), never assigned as a habit. Nameable-rule
+  test at every evaluation; a `Verbal tic:` line other than `none` in voice-dna.md, foundation.md or
+  character-bible.md makes the commit gate refuse this book's chapter commits.
 
 ## Word floor
 Finished book ≥ `manuscript_min_words` (see STATE.yaml). Verify:

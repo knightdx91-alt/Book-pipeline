@@ -63,6 +63,10 @@ for f in "$AGENTS_DIR"/*.md; do
 done
 echo "      installed $n agents (maxTurns normalized to $PIPELINE_MAXTURNS)"
 
+# The commit gate: every commit runs tools/chapter_gate.py (docs/QUALITY-GATES.md → "The commit gate").
+git -C "$ROOT" config core.hooksPath .githooks 2>/dev/null \
+  && echo "      commit gate on (git core.hooksPath = .githooks)"
+
 echo
 echo "Done. Verify with:  bash tools/doctor.sh"
 echo "Start a book with:  bash tools/new-book.sh <slug> \"<Title>\""

@@ -21,7 +21,7 @@ Usage:
   python3 tools/tic_report.py                      # all chapters
   python3 tools/tic_report.py --file manuscript/chapters/chapter-4.md
 """
-import argparse, glob, re, statistics, sys
+import argparse, glob, os, re, statistics, sys
 from pathlib import Path
 
 # Deliberate recurring motifs (keep — flag only incidental over-use). Extend per book.
@@ -598,12 +598,18 @@ def main():
     if speech_hits:
         print("  SPOKEN refrains (a catchphrase forming) — 3+ uses in dialogue book-wide:")
         for c, j in speech_hits[:25]:
-            print(f"    {c}x  \"{j}\""); bad += 1
+            print(f"    {c}x  \"{j}\"")
+        if len(speech_hits) > 25:
+            print(f"    … and {len(speech_hits) - 25} more")
+        bad += len(speech_hits)   # count ALL of them: the commit gate's ratchet must see a new one past the display cap
     if prose_hits:
         print("  PROSE phrases — 3+ uses book-wide:")
         for c, j in prose_hits[:40]:
             chs = ",".join(where.get(tuple(j.split()), []))
-            print(f"    {c}x  \"{j}\"  [ch {chs}]"); bad += 1
+            print(f"    {c}x  \"{j}\"  [ch {chs}]")
+        if len(prose_hits) > 40:
+            print(f"    … and {len(prose_hits) - 40} more")
+        bad += len(prose_hits)
     if not bad:
         print("  none — clean.")
     # ---- GESTURE / ACTION-BEAT recurrence (stage business repeated with varied wording) -------------
@@ -635,6 +641,17 @@ def main():
     if a.gate:
         print(f"RESULT: {'FAIL — ' + str(bad) + ' recurring phrase(s) to vary/remove' if bad else 'clean (tic gate)'}")
         sys.exit(1 if bad else 0)
+
+# ---- per-book settings -------------------------------------------------------------------------
+# This script is SHARED: every book carries a byte-identical copy (tools/sync_gates.py keeps them in
+# step with books/_template). A book's own choices live in tools/gate_config.py, which overrides the
+# defaults above. Never edit a book's copy of this script; edit gate_config.py, or the template.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+try:
+    from gate_config import *  # noqa: F401,F403
+except ImportError:
+    pass
+
 
 if __name__ == "__main__":
     main()
