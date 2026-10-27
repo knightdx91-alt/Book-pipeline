@@ -39,6 +39,14 @@ ODD_CH_RX = re.compile(r"^(books/.+?)/manuscript/(?!chapters/)(?:.*/)?chapter-\d
 TIC_LINE = re.compile(r"verbal tics?\**\s*:\**\s*(.*)", re.I)
 RULEBOOKS = ("voice-dna.md", "foundation.md", "character-bible.md")
 METRICS = ("fails", "echoes", "tics")
+# When the commit gate went in (Books commit 8708d6d). A chapter whose text was last committed before this
+# was written under the older process: it may be marked finished with its current state recorded as debt
+# (a STATE.yaml that lagged the book, e.g. Saeren Book Two). Text written after it must be clean.
+GATE_EPOCH = 1793059444
+# Bumped whenever a metric's MEASUREMENT is corrected (not when a standard changes). A baseline recorded under
+# an older version is re-measured, so a corrected count is never mistaken for loosening. v2: echo totals were
+# read from check_chapter's display, which is cut at 120 lines, and recorded 0 for the worst chapters.
+METRICS_VERSION = 2
 
 
 def conf(name, default):
@@ -106,7 +114,9 @@ def tic_lines(text):
 def run_check(bookdir, n):
     r = subprocess.run(["bash", "tools/check_chapter.sh", str(n)], cwd=bookdir, capture_output=True, text=True)
     out = r.stdout + r.stderr
-    m_e = re.search(r"^RESULT: (\d+) echo", out, re.M)
+    # the echo total from check_chapter's own count (its listing is truncated; the RESULT line can be cut off)
+    m_e = (re.search(r"FAIL — (\d+) cross-chapter echo", out) or re.search(r"advisory: (\d+) echoes", out)
+           or re.search(r"^RESULT: (\d+) echo", out, re.M))
     m_t = re.search(r"RESULT: FAIL — (\d+) recurring", out)
     met = {"fails": len(re.findall(r"RESULT: *FAIL|over a figurative ceiling", out)),
            "echoes": int(m_e.group(1)) if m_e else 0,
@@ -122,9 +132,17 @@ def baseline_of(text):
         return {}
 
 
+def baseline_version(text):
+    try:
+        return int((json.loads(text) if text else {}).get("metrics_version", 1))
+    except (json.JSONDecodeError, ValueError):
+        return 1
+
+
 def write_baseline(path, chapters):
     data = {"_about": "Recorded gate debt of chapters finalized before the current gates. Ratchets DOWN only "
                       "(tools/chapter_gate.py). A chapter that reaches ALL CLEAN leaves this file for good.",
+            "metrics_version": METRICS_VERSION,
             "chapters": {k: chapters[k] for k in sorted(chapters, key=int)}}
     path.write_text(json.dumps(data, indent=2) + "\n")
 
@@ -200,6 +218,15 @@ def precommit():
             m = CH_RX.match(path)
             if m:
                 head_blobs[meta.split()[2]] = int(m.group(2))
+        # Legacy registration: newly finalized, text unchanged in this commit, and last written before the gates.
+        legacy = set()
+        for n in newly_final:
+            path = f"{book}/manuscript/chapters/chapter-{n}.md"
+            s = git("ls-files", "-s", "--", path, check=False).split()
+            head = git("rev-parse", f"HEAD:{path}", check=False).strip()
+            last = git("log", "-1", "--format=%ct", "--", path, check=False).strip()
+            if s and s[1] == head and last.isdigit() and int(last) < GATE_EPOCH:
+                legacy.add(n)
         todo = set()
         for n in changed | newly_final:
             path = f"{book}/manuscript/chapters/chapter-{n}.md"
@@ -212,7 +239,7 @@ def precommit():
             if old_n is not None and (n not in final_new or old_n in final_old):
                 continue   # same text as at HEAD (a rename/renumber) — already judged
             todo.add(n)
-        for n in sorted(newly_final):
+        for n in sorted(newly_final - legacy):
             if not any(show(f":{book}/evaluations/{f}") is not None for f in (f"chapter-{n}-eval.md", f"chapter-{n:02d}-eval.md")):
                 blocks.append(f"{book}: chapter {n} is being finalized with no evaluations/chapter-{n}-eval.md "
                               "(the book-evaluator's independent read is a gate)")
@@ -224,7 +251,8 @@ def precommit():
 
         rule_text = {f: show(f":{book}/{f}") for f in RULEBOOKS}
         for p in book_problems(bookdir, {f: t for f, t in rule_text.items() if t}, rule_text["character-bible.md"] is not None):
-            blocks.append(f"{book}: {p}")
+            # A commit that only records pre-gate chapters as finished changes no prose: report, don't block.
+            (notes if todo <= legacy else blocks).append(f"{book}: {p}")
 
         tmp = Path(tempfile.mkdtemp(prefix="chapter-gate-"))
         try:
@@ -241,11 +269,14 @@ def precommit():
 
         base_head = baseline_of(show(f"HEAD:{book}/tools/gate_baseline.json"))
         base_idx = baseline_of(show(f":{book}/tools/gate_baseline.json"))
-        if show(f"HEAD:{book}/tools/gate_baseline.json") is not None:
+        head_text = show(f"HEAD:{book}/tools/gate_baseline.json")
+        # A baseline at HEAD measured by an older (buggy) metric is re-measured, not compared.
+        if head_text is not None and baseline_version(head_text) == METRICS_VERSION:
             loosened = [k for k, v in base_idx.items()
                         if k not in base_head or any(v.get(m, 0) > base_head[k].get(m, 0) for m in METRICS)]
             same_multiset = sorted(json.dumps(v, sort_keys=True) for v in base_idx.values()) == \
                 sorted(json.dumps(v, sort_keys=True) for v in base_head.values())
+            loosened = [k for k in loosened if not (k not in base_head and int(k) in legacy)]
             if loosened and not same_multiset:
                 blocks.append(f"{book}: tools/gate_baseline.json loosened for chapter(s) {loosened} — recorded debt "
                               "only ratchets down")
@@ -255,6 +286,11 @@ def precommit():
             if not final:
                 notes.append(f"{book} ch.{n}: draft — " + ("ALL CLEAN" if rc == 0 else
                              f"{met['fails']} gate line(s) failing (not blocking until finalized): " + "; ".join(fl[:3])))
+                continue
+            if n in legacy and rc != 0 and str(n) not in base:
+                base[str(n)] = met
+                notes.append(f"{book} ch.{n}: finalized before the gates — current state recorded as debt {met} "
+                             "(it may only improve from here)")
                 continue
             why = judge(n, rc, met, base.get(str(n)))
             if why:
@@ -332,6 +368,8 @@ def baseline(args):
     with ThreadPoolExecutor(max_workers=min(4, os.cpu_count() or 2)) as ex:
         res = dict(zip(final, ex.map(lambda n: run_check(bookdir, n), final)))
     old = baseline_of(bp.read_text()) if bp.exists() else None
+    if bp.exists() and baseline_version(bp.read_text()) != METRICS_VERSION:
+        old = None   # recorded by an older measurement: re-measure from scratch
     chapters = {}
     for n, (rc, met, _) in res.items():
         if rc != 0:
