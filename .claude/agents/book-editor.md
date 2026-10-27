@@ -37,8 +37,9 @@ You produce: A revised chapter that fixes identified issues while preserving (or
     from a device: no counting, pricing, rating or cataloguing habit for anyone, no gesture repeated as a
     reflex. Recast a device line into the behaviour the life would produce — do not just swap synonyms.
     Run `bash tools/check_chapter.sh N` after your pass; the commit gate re-runs it and refuses a
-    finalized chapter that is not clean (or, for a chapter that predates the gates, one left worse than
-    its recorded debt in `tools/gate_baseline.json`).
+    finished chapter that is not clean — no exceptions, whatever the chapter's age. A chapter in
+    STATE.yaml `revision_required` returns to `completed` only when it is ALL CLEAN, re-evaluated, and
+    at or above the Genesis Floor.
 
 ## REVISION TAXONOMY — EXECUTE IN ORDER
 

@@ -23,11 +23,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 TEMPLATE = ROOT / "books" / "_template" / "tools"
 # The shared scripts. Everything else in a book's tools/ (gate_config.py, closed_ledger.tsv,
-# echo_grandfathered.txt, gate_baseline.json, build_pdf.py, book-specific helpers) is the book's own.
+# build_pdf.py, book-specific helpers) is the book's own.
 SHARED = ["check_chapter.sh", "style_check.py", "grammar_check.py", "rhythm_check.py",
           "show_tell_check.py", "voice_wear_check.py", "tic_report.py", "metaphor_check.py",
           "closed_check.py"]
-SEEDED = ["closed_ledger.tsv", "echo_grandfathered.txt"]   # created empty if missing, never overwritten
+SEEDED = ["closed_ledger.tsv"]   # created empty if missing, never overwritten
 
 
 def books():

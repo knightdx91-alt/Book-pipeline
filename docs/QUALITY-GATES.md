@@ -313,8 +313,9 @@ For each book with staged chapter work it checks, against the **staged** text:
 | What | Blocks when |
 |---|---|
 | The book's gate kit | it lags `books/_template/tools` (run `sync_gates.py`) |
-| The rulebooks | `character-bible.md` is missing, or `voice-dna.md` / `foundation.md` / `character-bible.md` gives any character a `Verbal tic:` other than `none` |
-| A **finalized** chapter (listed in STATE.yaml `chapters.completed`) that changed | `check_chapter.sh N` is not ALL CLEAN — or, for a chapter finalized before these gates, it is *worse* than its recorded debt |
+| The motif allowlist | `tools/gate_config.py` `ALLOWLIST` holds more than 5 phrases |
+| The rulebooks | `character-bible.md` is missing, or `voice-dna.md` / `foundation.md` / `character-bible.md` gives any character a `Verbal tic:` other than `none`, or hands anyone a device in any wording ("he counts things", "starts counting", "prices feelings in coppers", "rates rooms"; quoted page lines don't count) |
+| A **finished** chapter (listed in STATE.yaml `chapters.completed`) that changed | `check_chapter.sh N` is not ALL CLEAN |
 | A chapter **newly added** to `chapters.completed` | no `evaluations/chapter-N-eval.md`, or its STATE.yaml score is under the Genesis Floor (`GENESIS_FLOOR`, 8.5) |
 | Chapter files outside `manuscript/chapters/chapter-N.md` | always — the gates cannot read them there |
 
@@ -322,12 +323,12 @@ For each book with staged chapter work it checks, against the **staged** text:
 reported on every commit, so a loop can checkpoint freely; the block lands the moment it is
 finalized. A pure renumbering (same text, new number) is not re-checked.
 
-**Legacy debt ratchets down only.** A book whose chapters were finalized before the current
-gates records their state once (`python3 tools/chapter_gate.py baseline books/<slug>`) in
-`tools/gate_baseline.json` — per chapter, the failing gate lines, cross-chapter echoes and
-book-wide recurring phrases. From then on a revision may leave a legacy chapter no better,
-but never worse; every improvement is written back and staged automatically; a chapter that
-reaches ALL CLEAN leaves the file for good; and a commit that loosens the file is refused.
+**No exceptions (author, 2026-10-27).** There are no grandfathered chapters, no recorded
+"legacy debt", and no exemption list larger than five motifs. A book written before these
+gates is held to them like any other: its chapters that do not pass are moved from
+`chapters.completed` to `chapters.revision_required` in STATE.yaml, and each returns to
+`completed` only when it is ALL CLEAN, has a fresh evaluation, and scores at or above the
+Genesis Floor. `completed` therefore always means one thing: it passes today's standard.
 
 Going around it is blocked too: `protect-gates.sh` (PreToolUse) refuses `git commit
 --no-verify` / `-n`, any change to `core.hooksPath`, removing `.githooks`, committing to this

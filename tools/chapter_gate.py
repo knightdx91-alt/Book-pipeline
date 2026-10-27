@@ -3,22 +3,23 @@
 
 Agents are told to run tools/check_chapter.sh before finalizing a chapter; this makes it impossible
 to skip. It runs for every commit by anyone (a session, a sub-agent, a scheduled loop, a person at a
-terminal), because git runs it, not the model.
+terminal), because git runs it, not the model. There are NO exceptions (author, 2026-10-27): no
+grandfathered chapters, no recorded debt, no oversized exemption lists. A chapter is finished only
+if it passes.
 
 What it checks, per book with staged chapter work (books/<book>/manuscript/chapters/chapter-N.md):
 
   Book prerequisites (blocking):
     - the book's gate kit is current with books/_template/tools (tools/sync_gates.py)
+    - its motif ALLOWLIST (tools/gate_config.py) holds at most 5 phrases
     - character-bible.md exists, and no rulebook (voice-dna.md / foundation.md / character-bible.md)
-      gives any character a verbal tic — the no-tics law, "voices from lives, not rules"
+      gives any character a verbal tic or a device (counting, pricing, cataloguing…) — the no-tics
+      law, "voices from lives, not rules"
     - chapters live at manuscript/chapters/chapter-N.md, where the gates can read them
 
   Every changed chapter: tools/check_chapter.sh N runs against the STAGED text.
-    - Draft (not yet in STATE.yaml chapters.completed): reported, not blocking. Checkpoint freely.
-    - Final (in chapters.completed): must be ALL CLEAN, or, for a chapter finalized before these
-      gates existed, must not be worse than its recorded debt in tools/gate_baseline.json. The
-      baseline only ratchets DOWN: an improvement is written back and staged automatically, a clean
-      chapter leaves the baseline for good, and a commit that loosens it is refused.
+    - Draft (not in STATE.yaml chapters.completed): reported, not blocking. Checkpoint freely.
+    - Finished (in chapters.completed): must be ALL CLEAN.
 
   Every chapter newly added to chapters.completed: also needs evaluations/chapter-N-eval.md and a
   STATE.yaml score at or above the Genesis Floor (GENESIS_FLOOR in .claude/pipeline.conf, 8.5).
@@ -26,10 +27,9 @@ What it checks, per book with staged chapter work (books/<book>/manuscript/chapt
 Renames with unchanged text (a renumbering) are not re-checked.
 
   python3 tools/chapter_gate.py precommit                  # what .githooks/pre-commit runs
-  python3 tools/chapter_gate.py check books/<slug> [N…]    # same checks on the working tree, any time
-  python3 tools/chapter_gate.py baseline books/<slug>      # record a legacy book's current debt
+  python3 tools/chapter_gate.py check books/<slug> [N…]    # same verdicts on the working tree, any time
 """
-import json, os, re, shutil, subprocess, sys, tempfile
+import os, re, shutil, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -37,16 +37,14 @@ ROOT = Path(__file__).resolve().parent.parent
 CH_RX = re.compile(r"^(books/.+?)/manuscript/chapters/chapter-(\d+)\.md$")
 ODD_CH_RX = re.compile(r"^(books/.+?)/manuscript/(?!chapters/)(?:.*/)?chapter-\d+\.md$")
 TIC_LINE = re.compile(r"verbal tics?\**\s*:\**\s*(.*)", re.I)
+# A rulebook line that hands a character a device, in any wording ("he counts things", "starts counting",
+# "prices feelings in coppers", "a counting-under-pressure tell", "lists/counts when she's coping").
+DEVICE_LINE = re.compile(
+    r"\b(?:he|she|they)\s+(?:counts|tallies|catalogues|catalogs|inventories|quantifies)\b"
+    r"|\bstarts?\s+counting\b|\bcounting[- ]under[- ]pressure\b|\blists?/counts?\b|\bcounts? things\b"
+    r"|\bprices?\s+(?:feelings|events)\b|\bquantifies\b|\brates rooms\b", re.I)
 RULEBOOKS = ("voice-dna.md", "foundation.md", "character-bible.md")
-METRICS = ("fails", "echoes", "tics")
-# When the commit gate went in (Books commit 8708d6d). A chapter whose text was last committed before this
-# was written under the older process: it may be marked finished with its current state recorded as debt
-# (a STATE.yaml that lagged the book, e.g. Saeren Book Two). Text written after it must be clean.
-GATE_EPOCH = 1793059444
-# Bumped whenever a metric's MEASUREMENT is corrected (not when a standard changes). A baseline recorded under
-# an older version is re-measured, so a corrected count is never mistaken for loosening. v2: echo totals were
-# read from check_chapter's display, which is cut at 120 lines, and recorded 0 for the worst chapters.
-METRICS_VERSION = 2
+ALLOWLIST_MAX = 5
 
 
 def conf(name, default):
@@ -103,10 +101,18 @@ def score(state, n):
 
 
 def tic_lines(text):
+    """Rulebook lines that give a character a tic or a device."""
     bad = []
     for i, line in enumerate((text or "").splitlines(), 1):
+        low = line.lower()
+        # the law itself, quoted in a rulebook, is not a violation
+        if re.search(r"no[- ]tics|tic budget|tic-bearer|retired for everyone|never .{0,30}(tic|device)|not .{0,12}a device"
+                     r"|no (?:counting|devices?)|is a tic|are a tic|becomes? a (?:tic|gimmick)", low):
+            continue
         m = TIC_LINE.search(line)
-        if m and not re.match(r"\s*\**\s*(none|n/a|—|-|\[)", m.group(1), re.I) and "never" not in line.lower()[:m.start()]:
+        if m and not re.match(r"\s*\**\s*(none|n/a|—|-|\[)", m.group(1), re.I):
+            bad.append(f"line {i}: {line.strip()[:110]}")
+        elif not m and DEVICE_LINE.search(re.sub(r'"[^"]*"|\u201c[^\u201d]*\u201d', "", line)):   # quoted page lines are evidence, not rules
             bad.append(f"line {i}: {line.strip()[:110]}")
     return bad
 
@@ -114,50 +120,21 @@ def tic_lines(text):
 def run_check(bookdir, n):
     r = subprocess.run(["bash", "tools/check_chapter.sh", str(n)], cwd=bookdir, capture_output=True, text=True)
     out = r.stdout + r.stderr
-    # the echo total from check_chapter's own count (its listing is truncated; the RESULT line can be cut off)
-    m_e = (re.search(r"FAIL — (\d+) cross-chapter echo", out) or re.search(r"advisory: (\d+) echoes", out)
-           or re.search(r"^RESULT: (\d+) echo", out, re.M))
-    m_t = re.search(r"RESULT: FAIL — (\d+) recurring", out)
-    met = {"fails": len(re.findall(r"RESULT: *FAIL|over a figurative ceiling", out)),
-           "echoes": int(m_e.group(1)) if m_e else 0,
-           "tics": int(m_t.group(1)) if m_t else 0}
     fail_lines = [l.strip() for l in out.splitlines() if re.search(r"RESULT: *FAIL|over a figurative ceiling", l)]
-    return r.returncode, met, fail_lines
+    return r.returncode, fail_lines
 
 
-def baseline_of(text):
-    try:
-        return (json.loads(text) if text else {}).get("chapters", {})
-    except json.JSONDecodeError:
-        return {}
+def allowlist_size(tools_dir):
+    p = Path(tools_dir) / "gate_config.py"
+    if not p.exists():
+        return 0
+    sys.path.insert(0, str(ROOT / "tools"))
+    import sync_gates
+    v = sync_gates.literal(p, "ALLOWLIST")
+    return len(v or [])
 
 
-def baseline_version(text):
-    try:
-        return int((json.loads(text) if text else {}).get("metrics_version", 1))
-    except (json.JSONDecodeError, ValueError):
-        return 1
-
-
-def write_baseline(path, chapters):
-    data = {"_about": "Recorded gate debt of chapters finalized before the current gates. Ratchets DOWN only "
-                      "(tools/chapter_gate.py). A chapter that reaches ALL CLEAN leaves this file for good.",
-            "metrics_version": METRICS_VERSION,
-            "chapters": {k: chapters[k] for k in sorted(chapters, key=int)}}
-    path.write_text(json.dumps(data, indent=2) + "\n")
-
-
-def judge(n, rc, met, base):
-    """None = pass; otherwise the reason it is blocked."""
-    if rc == 0:
-        return None
-    if base is None:
-        return "not clean (a finalized chapter must pass check_chapter.sh)"
-    worse = [f"{k} {met[k]} > recorded {base.get(k, 0)}" for k in METRICS if met[k] > base.get(k, 0)]
-    return ("worse than its recorded debt: " + "; ".join(worse)) if worse else None
-
-
-def book_problems(bookdir, rulebook_text, has_bible):
+def book_problems(bookdir, rulebook_text, has_bible, tools_dir=None):
     sys.path.insert(0, str(ROOT / "tools"))
     import sync_gates
     probs = []
@@ -165,11 +142,15 @@ def book_problems(bookdir, rulebook_text, has_bible):
     if stale or not (bookdir / "tools" / "gate_config.py").exists():
         probs.append("gate kit is older than books/_template/tools (" + ", ".join(stale or ["gate_config.py missing"]) +
                      ") — run: python3 tools/sync_gates.py " + os.path.relpath(bookdir, ROOT))
+    n = allowlist_size(tools_dir or bookdir / "tools")
+    if n > ALLOWLIST_MAX:
+        probs.append(f"tools/gate_config.py ALLOWLIST exempts {n} phrases (cap {ALLOWLIST_MAX}, each used at most 3 "
+                     "times) — an exemption list that size hides the tics the gates exist to catch")
     if not has_bible:
         probs.append("no character-bible.md — bash tools/ensure-character-bible.sh <book>, then populate it")
     for fn, text in rulebook_text.items():
         for b in tic_lines(text):
-            probs.append(f"{fn} gives a character a verbal tic ({b}) — the no-tics law: rewrite it as the "
+            probs.append(f"{fn} gives a character a tic or device ({b}) — the no-tics law: rewrite it as the "
                          "character's worldview / syntax / evasion / physicality, drawn from their life")
     return probs
 
@@ -180,9 +161,8 @@ def precommit():
         print("chapter gate: CHAPTER_GATES=off in .claude/pipeline.conf — not checking")
         return 0
     floor = float(conf("GENESIS_FLOOR", "8.5") or 8.5)
-    lines = git("diff", "--cached", "--name-status", "--no-renames").splitlines()
     staged = {}
-    for l in lines:
+    for l in git("diff", "--cached", "--name-status", "--no-renames").splitlines():
         st, _, p = l.partition("\t")
         staged[p] = st
     blocks, notes = [], []
@@ -211,22 +191,12 @@ def precommit():
         st_new, st_old = load_yaml(show(f":{book}/STATE.yaml")), load_yaml(show(f"HEAD:{book}/STATE.yaml"))
         final_new, final_old = completed(st_new), completed(st_old)
         newly_final = final_new - final_old
-        # blobs of the chapters at HEAD: unchanged text that only moved is not re-checked
-        head_blobs = {}
+        head_blobs = {}   # unchanged text that only moved (a renumbering) is not re-checked
         for l in git("ls-tree", "-r", "HEAD", "--", f"{book}/manuscript/chapters/", check=False).splitlines():
             meta, _, path = l.partition("\t")
             m = CH_RX.match(path)
             if m:
                 head_blobs[meta.split()[2]] = int(m.group(2))
-        # Legacy registration: newly finalized, text unchanged in this commit, and last written before the gates.
-        legacy = set()
-        for n in newly_final:
-            path = f"{book}/manuscript/chapters/chapter-{n}.md"
-            s = git("ls-files", "-s", "--", path, check=False).split()
-            head = git("rev-parse", f"HEAD:{path}", check=False).strip()
-            last = git("log", "-1", "--format=%ct", "--", path, check=False).strip()
-            if s and s[1] == head and last.isdigit() and int(last) < GATE_EPOCH:
-                legacy.add(n)
         todo = set()
         for n in changed | newly_final:
             path = f"{book}/manuscript/chapters/chapter-{n}.md"
@@ -237,9 +207,9 @@ def precommit():
                 continue
             old_n = head_blobs.get(s[1])
             if old_n is not None and (n not in final_new or old_n in final_old):
-                continue   # same text as at HEAD (a rename/renumber) — already judged
+                continue
             todo.add(n)
-        for n in sorted(newly_final - legacy):
+        for n in sorted(newly_final):
             if not any(show(f":{book}/evaluations/{f}") is not None for f in (f"chapter-{n}-eval.md", f"chapter-{n:02d}-eval.md")):
                 blocks.append(f"{book}: chapter {n} is being finalized with no evaluations/chapter-{n}-eval.md "
                               "(the book-evaluator's independent read is a gate)")
@@ -249,11 +219,6 @@ def precommit():
         if not todo:
             continue
 
-        rule_text = {f: show(f":{book}/{f}") for f in RULEBOOKS}
-        for p in book_problems(bookdir, {f: t for f, t in rule_text.items() if t}, rule_text["character-bible.md"] is not None):
-            # A commit that only records pre-gate chapters as finished changes no prose: report, don't block.
-            (notes if todo <= legacy else blocks).append(f"{book}: {p}")
-
         tmp = Path(tempfile.mkdtemp(prefix="chapter-gate-"))
         try:
             files = git("ls-files", "--", f"{book}/manuscript/chapters", f"{book}/tools", f"{book}/feedback",
@@ -261,128 +226,63 @@ def precommit():
             for i in range(0, len(files), 200):
                 git("checkout-index", f"--prefix={tmp}/", "--", *files[i:i + 200])
             exp = tmp / book
+            rule_text = {f: show(f":{book}/{f}") for f in RULEBOOKS}
+            for p in book_problems(bookdir, {f: t for f, t in rule_text.items() if t},
+                                   rule_text["character-bible.md"] is not None, exp / "tools"):
+                blocks.append(f"{book}: {p}")
             print(f"chapter gate: {book} — checking chapter(s) {sorted(todo)} against the staged text …", flush=True)
             with ThreadPoolExecutor(max_workers=min(4, os.cpu_count() or 2)) as ex:
                 results = dict(zip(sorted(todo), ex.map(lambda n: run_check(exp, n), sorted(todo))))
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
-        base_head = baseline_of(show(f"HEAD:{book}/tools/gate_baseline.json"))
-        base_idx = baseline_of(show(f":{book}/tools/gate_baseline.json"))
-        head_text = show(f"HEAD:{book}/tools/gate_baseline.json")
-        # A baseline at HEAD measured by an older (buggy) metric is re-measured, not compared.
-        if head_text is not None and baseline_version(head_text) == METRICS_VERSION:
-            loosened = [k for k, v in base_idx.items()
-                        if k not in base_head or any(v.get(m, 0) > base_head[k].get(m, 0) for m in METRICS)]
-            same_multiset = sorted(json.dumps(v, sort_keys=True) for v in base_idx.values()) == \
-                sorted(json.dumps(v, sort_keys=True) for v in base_head.values())
-            loosened = [k for k in loosened if not (k not in base_head and int(k) in legacy)]
-            if loosened and not same_multiset:
-                blocks.append(f"{book}: tools/gate_baseline.json loosened for chapter(s) {loosened} — recorded debt "
-                              "only ratchets down")
-        base = dict(base_idx)
-        for n, (rc, met, fl) in results.items():
-            final = n in final_new
-            if not final:
+        for n, (rc, fl) in results.items():
+            if n not in final_new:
                 notes.append(f"{book} ch.{n}: draft — " + ("ALL CLEAN" if rc == 0 else
-                             f"{met['fails']} gate line(s) failing (not blocking until finalized): " + "; ".join(fl[:3])))
-                continue
-            if n in legacy and rc != 0 and str(n) not in base:
-                base[str(n)] = met
-                notes.append(f"{book} ch.{n}: finalized before the gates — current state recorded as debt {met} "
-                             "(it may only improve from here)")
-                continue
-            why = judge(n, rc, met, base.get(str(n)))
-            if why:
-                blocks.append(f"{book}: chapter {n} {why}\n      " + "\n      ".join(fl[:8]))
+                             f"{len(fl)} gate line(s) failing (blocks once the chapter is finalized): " + "; ".join(fl[:3])))
             elif rc == 0:
-                if str(n) in base:
-                    del base[str(n)]
-                    notes.append(f"{book} ch.{n}: ALL CLEAN — removed from the debt baseline")
-                else:
-                    notes.append(f"{book} ch.{n}: ALL CLEAN")
+                notes.append(f"{book} ch.{n}: ALL CLEAN")
             else:
-                b = base[str(n)]
-                tighter = {k: min(b.get(k, 0), met[k]) for k in METRICS}
-                if tighter != {k: b.get(k, 0) for k in METRICS}:
-                    notes.append(f"{book} ch.{n}: legacy debt reduced {b} -> {tighter}")
-                    base[str(n)] = tighter
-                else:
-                    notes.append(f"{book} ch.{n}: legacy debt held at {tighter} (no worse; still not clean)")
-        if base != base_idx and not blocks:
-            bp = bookdir / "tools" / "gate_baseline.json"
-            write_baseline(bp, base)
-            git("add", "--", str(bp.relative_to(ROOT)))
+                blocks.append(f"{book}: chapter {n} is listed as finished but does not pass check_chapter.sh\n      " +
+                              "\n      ".join(fl[:8]))
 
     for n in notes:
         print("  ✓ " + n)
     if blocks:
-        print("\n✗ CHAPTER GATE — commit refused (the book pipeline's standards; docs/QUALITY-GATES.md):", file=sys.stderr)
+        print("\n✗ CHAPTER GATE — commit refused (the book pipeline's standards, no exceptions; docs/QUALITY-GATES.md):",
+              file=sys.stderr)
         for b in blocks:
             print("  - " + b, file=sys.stderr)
-        print("\nFix the chapter (book-editor on the failing gates) and commit again. Drafts that are not in "
-              "chapters.completed are never blocked.", file=sys.stderr)
+        print("\nFix it and commit again. A chapter that is not yet clean stays out of STATE.yaml chapters.completed — "
+              "drafts are never blocked.", file=sys.stderr)
         return 1
     return 0
 
 
-# ----------------------------------------------------------------------------------------- check/baseline
-def book_arg(a):
-    d = (ROOT / a).resolve() if not Path(a).is_absolute() else Path(a)
-    if not (d / "STATE.yaml").exists():
-        sys.exit(f"not a book folder (no STATE.yaml): {a}")
-    return d
-
-
-def chapters_on_disk(bookdir):
-    return sorted(int(m.group(1)) for p in (bookdir / "manuscript" / "chapters").glob("chapter-*.md")
-                  if (m := re.match(r"chapter-(\d+)\.md$", p.name)))
-
-
+# ---------------------------------------------------------------------------------------------- check
 def check(args):
-    bookdir = book_arg(args[0])
-    ns = [int(a) for a in args[1:]] or chapters_on_disk(bookdir)
-    rule = {f: (bookdir / f).read_text() for f in RULEBOOKS if (bookdir / f).exists()}
-    probs = book_problems(bookdir, rule, (bookdir / "character-bible.md").exists())
+    d = (ROOT / args[0]).resolve() if not Path(args[0]).is_absolute() else Path(args[0])
+    if not (d / "STATE.yaml").exists():
+        sys.exit(f"not a book folder (no STATE.yaml): {args[0]}")
+    on_disk = sorted(int(m.group(1)) for p in (d / "manuscript" / "chapters").glob("chapter-*.md")
+                     if (m := re.match(r"chapter-(\d+)\.md$", p.name)))
+    ns = [int(a) for a in args[1:]] or on_disk
+    rule = {f: (d / f).read_text() for f in RULEBOOKS if (d / f).exists()}
+    probs = book_problems(d, rule, (d / "character-bible.md").exists())
     for p in probs:
         print("BOOK: " + p)
-    base = baseline_of((bookdir / "tools" / "gate_baseline.json").read_text()
-                       if (bookdir / "tools" / "gate_baseline.json").exists() else None)
-    final = completed(load_yaml((bookdir / "STATE.yaml").read_text()))
+    final = completed(load_yaml((d / "STATE.yaml").read_text()))
     bad = len(probs)
     with ThreadPoolExecutor(max_workers=min(4, os.cpu_count() or 2)) as ex:
-        res = dict(zip(ns, ex.map(lambda n: run_check(bookdir, n), ns)))
-    for n, (rc, met, fl) in res.items():
-        tag = "final" if n in final else "draft"
-        why = judge(n, rc, met, base.get(str(n))) if n in final else None
-        state = "ALL CLEAN" if rc == 0 else (f"BLOCKED: {why}" if why else f"debt {met}")
-        print(f"ch.{n:>3} [{tag}] {state}")
-        bad += bool(why)
+        res = dict(zip(ns, ex.map(lambda n: run_check(d, n), ns)))
+    for n, (rc, fl) in res.items():
+        tag = "finished" if n in final else "draft"
+        print(f"ch.{n:>3} [{tag}] " + ("ALL CLEAN" if rc == 0 else f"{len(fl)} failing gate line(s)"
+                                       + ("  <- BLOCKS: listed as finished" if n in final else "")))
+        bad += (rc != 0 and n in final)
     return 1 if bad else 0
-
-
-def baseline(args):
-    bookdir = book_arg(args[0])
-    bp = bookdir / "tools" / "gate_baseline.json"
-    final = sorted(completed(load_yaml((bookdir / "STATE.yaml").read_text())) & set(chapters_on_disk(bookdir)))
-    with ThreadPoolExecutor(max_workers=min(4, os.cpu_count() or 2)) as ex:
-        res = dict(zip(final, ex.map(lambda n: run_check(bookdir, n), final)))
-    old = baseline_of(bp.read_text()) if bp.exists() else None
-    if bp.exists() and baseline_version(bp.read_text()) != METRICS_VERSION:
-        old = None   # recorded by an older measurement: re-measure from scratch
-    chapters = {}
-    for n, (rc, met, _) in res.items():
-        if rc != 0:
-            if old is not None and str(n) not in old:
-                print(f"ch.{n}: not clean but had no recorded debt — not adding it (fix the chapter)")
-                continue
-            chapters[str(n)] = met if old is None else {k: min(met[k], old[str(n)].get(k, 0)) for k in METRICS}
-    write_baseline(bp, chapters)
-    print(f"{bp.relative_to(ROOT)}: {len(chapters)} of {len(final)} finalized chapter(s) carry recorded debt")
-    return 0
 
 
 if __name__ == "__main__":
     cmd, rest = (sys.argv[1], sys.argv[2:]) if len(sys.argv) > 1 else ("", [])
-    sys.exit({"precommit": lambda: precommit(), "check": lambda: check(rest),
-              "baseline": lambda: baseline(rest)}.get(cmd, lambda: print(__doc__) or 2)())
+    sys.exit({"precommit": lambda: precommit(), "check": lambda: check(rest)}.get(cmd, lambda: print(__doc__) or 2)())

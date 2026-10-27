@@ -238,16 +238,11 @@ for f in g.RULEBOOKS:
 print(n)
 PY
 )"
-  [ "${tl:-0}" -eq 0 ] && ok "no rulebook gives a character a verbal tic" \
-    || warn "$tl 'Verbal tic' line(s) in voice-dna/foundation/character-bible — the no-tics law; chapter commits are refused until they are rewritten as worldview/syntax/evasion/physicality drawn from each life"
+  [ "${tl:-0}" -eq 0 ] && ok "no rulebook gives a character a tic or device" \
+    || warn "$tl rulebook line(s) give a character a tic or device (voice-dna/foundation/character-bible) — the no-tics law; chapter commits are refused until they are rewritten as worldview/syntax/evasion/physicality drawn from each life"
   local al
   al="$(python3 -c "import sys; sys.path.insert(0, '$d/tools'); import gate_config as c; print(len(c.ALLOWLIST))" 2>/dev/null || echo 0)"
-  [ "${al:-0}" -le 5 ] && ok "motif allowlist: $al (cap 5)" || warn "motif ALLOWLIST holds $al phrases (cap 5) — tools/gate_config.py"
-  if [ -f "$d/tools/gate_baseline.json" ]; then
-    local debt; debt="$(python3 -c "import json; print(len(json.load(open('$d/tools/gate_baseline.json')).get('chapters', {})))" 2>/dev/null || echo 0)"
-    [ "${debt:-0}" -eq 0 ] && ok "no finalized chapter carries gate debt" \
-      || warn "$debt finalized chapter(s) predate the gates and carry recorded debt (tools/gate_baseline.json) — revise toward ALL CLEAN"
-  fi
+  [ "${al:-0}" -le 5 ] && ok "motif allowlist: $al (cap 5)" || bad "motif ALLOWLIST holds $al phrases (cap 5) — tools/gate_config.py; chapter commits are refused"
 
   local n; n=$(ls "$d"/manuscript/chapters/chapter-*.md 2>/dev/null | wc -l | tr -d ' ')
   if [ "$n" -gt 0 ]; then

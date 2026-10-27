@@ -36,12 +36,8 @@ line "5. VOICE-WEAR (strict: self-repetition BLOCKS — tic budget 0)"; python3 
 line "5a. TIC GATE (any non-allowlisted phrase 3+ times book-wide = defect)"; python3 tools/tic_report.py --gate 2>&1 | sed -n "/AUTO-RECURRENCE/,\$p"
 line "5c. ECHO SCAN (2nd uses of an earlier chapter's phrase — vary them before the evaluator sees them)"; python3 tools/tic_report.py --echoes "$N" 2>&1 | head -120
 E=$(python3 tools/tic_report.py --echoes "$N" 2>&1 | grep -oE "^RESULT: [0-9]+ echo" | grep -oE "[0-9]+" || echo 0)
-# Chapters finalized before the echo gate became a hard fail may be listed in tools/echo_grandfathered.txt;
-# their echoes stay advisory until a revision pass clears them. Every other chapter must reach 0.
-if [ "${E:-0}" -gt 0 ]; then
-  if grep -qx "$N" tools/echo_grandfathered.txt 2>/dev/null; then echo "   (advisory: ${E} echoes — chapter grandfathered; clear in revision)"
-  else echo "RESULT: FAIL — ${E} cross-chapter echo(es); vary every one before the evaluator sees the chapter"; fi
-fi
+# Every chapter must reach 0 — no grandfathered chapters (author, 2026-10-27: no exceptions).
+[ "${E:-0}" -gt 0 ] && echo "RESULT: FAIL — ${E} cross-chapter echo(es); vary every one before the evaluator sees the chapter"
 line "5d. CLOSED LEDGER (SPENT/CLOSED constructions from tools/closed_ledger.tsv — never restore one)"; python3 tools/closed_check.py "$N" 2>&1
 line "5b. METAPHOR/SENTENCE-SHAPE (register: figurative load + long-sentence %)"
 python3 tools/metaphor_check.py 2>&1 | grep -E "wds|^ *${N} " | head -2
