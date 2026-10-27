@@ -316,7 +316,7 @@ For each book with staged chapter work it checks, against the **staged** text:
 | The motif allowlist | `tools/gate_config.py` `ALLOWLIST` holds more than 5 phrases |
 | The rulebooks | `character-bible.md` is missing, or `voice-dna.md` / `foundation.md` / `character-bible.md` gives any character a `Verbal tic:` other than `none`, or hands anyone a device in any wording ("he counts things", "starts counting", "prices feelings in coppers", "rates rooms"; quoted page lines don't count) |
 | A **finished** chapter (listed in STATE.yaml `chapters.completed`) that changed | `check_chapter.sh N` is not ALL CLEAN |
-| A chapter **newly added** to `chapters.completed` | no `evaluations/chapter-N-eval.md`, or its STATE.yaml score is under the Genesis Floor (`GENESIS_FLOOR`, 8.5) |
+| A chapter **newly added** to `chapters.completed` | no `evaluations/chapter-N-eval.md`, or its STATE.yaml score is under the Genesis Floor (`GENESIS_FLOOR`, 8.5), or the book's `ENTITY_STATE.yaml` holds any open contradiction (author, 2026-10-27: zero across the book; `tools/contradiction_check.py`) |
 | Chapter files outside `manuscript/chapters/chapter-N.md` | always — the gates cannot read them there |
 
 **Drafts are never blocked.** A chapter not yet in `chapters.completed` is checked and

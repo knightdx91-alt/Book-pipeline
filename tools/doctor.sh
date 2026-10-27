@@ -86,7 +86,7 @@ for h in session-start.sh enforce-main-law.sh; do
   fi
 done
 
-for t in new-book.sh new-series.sh review_context.py make_noicc.sh collect_completed.py make_epub.py; do
+for t in new-book.sh new-series.sh review_context.py make_noicc.sh collect_completed.py make_epub.py contradiction_check.py; do
   [ -f "$ROOT/tools/$t" ] && ok "tools/$t" || warn "tools/$t missing"
 done
 
@@ -243,6 +243,11 @@ PY
   local al
   al="$(python3 -c "import sys; sys.path.insert(0, '$d/tools'); import gate_config as c; print(len(c.ALLOWLIST))" 2>/dev/null || echo 0)"
   [ "${al:-0}" -le 5 ] && ok "motif allowlist: $al (cap 5)" || bad "motif ALLOWLIST holds $al phrases (cap 5) — tools/gate_config.py; chapter commits are refused"
+  if [ -f "$d/ENTITY_STATE.yaml" ]; then
+    local oc; oc="$(python3 -c "import sys; sys.path.insert(0, '$ROOT/tools'); import contradiction_check as c; print(c.check_text(open('$d/ENTITY_STATE.yaml').read())[0])" 2>/dev/null || echo 0)"
+    [ "${oc:-0}" -eq 0 ] && ok "0 open contradictions" \
+      || warn "$oc open contradiction(s) in ENTITY_STATE.yaml — zero allowed; no chapter can be finalized until each is fixed (python3 tools/contradiction_check.py ${d#$ROOT/})"
+  fi
 
   local n; n=$(ls "$d"/manuscript/chapters/chapter-*.md 2>/dev/null | wc -l | tr -d ' ')
   if [ "$n" -gt 0 ]; then

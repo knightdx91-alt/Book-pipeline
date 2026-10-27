@@ -399,6 +399,8 @@ For each entry in `ENTITY_STATE.yaml` that has a `conflict` field with `flag: "U
 
 **Output for each conflict:** Which value to keep, which to change, and in which chapter.
 
+**Every conflict gets a concrete fix (author law for every book, 2026-10-27: zero open contradictions).** Give the exact replacement text for the side that is wrong: the page, or the record (foundation, outline, a plan beat, the bible) when the record is the one that disagrees with the written chapters. Never close a conflict as "compatible if read this way", "intentional" or "by design" while both places still read as disagreeing on their face; a designed change (a memory that shifts, a character who changes) is resolved only when the page itself signals it to the reader. No chapter is finalized while the book has an open contradiction; the commit gate enforces it.
+
 #### 6b. Staleness Check
 
 For characters, locations, and objects that appear in chapters NOT YET in `meta.chapters_tracked`:

@@ -22,7 +22,8 @@ What it checks, per book with staged chapter work (books/<book>/manuscript/chapt
     - Finished (in chapters.completed): must be ALL CLEAN.
 
   Every chapter newly added to chapters.completed: also needs evaluations/chapter-N-eval.md and a
-  STATE.yaml score at or above the Genesis Floor (GENESIS_FLOOR in .claude/pipeline.conf, 8.5).
+  STATE.yaml score at or above the Genesis Floor (GENESIS_FLOOR in .claude/pipeline.conf, 8.5), and the
+  book's ENTITY_STATE.yaml must hold ZERO open contradictions (author, 2026-10-27; tools/contradiction_check.py).
 
 Renames with unchanged text (a renumbering) are not re-checked.
 
@@ -128,6 +129,15 @@ def tic_lines(text):
     return bad
 
 
+def open_contradiction_list(entity_text):
+    """(count, labels) of open contradictions in an ENTITY_STATE.yaml text; (0, []) when there is none."""
+    if not entity_text:
+        return 0, []
+    sys.path.insert(0, str(ROOT / "tools"))
+    import contradiction_check
+    return contradiction_check.check_text(entity_text)
+
+
 def run_check(bookdir, n):
     r = subprocess.run(["bash", "tools/check_chapter.sh", str(n)], cwd=bookdir, capture_output=True, text=True)
     out = r.stdout + r.stderr
@@ -227,6 +237,13 @@ def precommit():
             sc = score(st_new, n)
             if sc is None or sc < floor:
                 blocks.append(f"{book}: chapter {n} is being finalized with STATE score {sc} (Genesis Floor {floor} required)")
+        if newly_final:
+            n_open, found = open_contradiction_list(show(f":{book}/ENTITY_STATE.yaml"))
+            if n_open:
+                blocks.append(f"{book}: chapter(s) {sorted(newly_final)} cannot be finalized while ENTITY_STATE.yaml has "
+                              f"{n_open} open contradiction(s) — zero allowed (author, 2026-10-27); fix the page or the "
+                              "record that is wrong, then have the entity-tracker verify and mark it RESOLVED\n      " +
+                              "\n      ".join(found[:8]))
         if not todo:
             continue
 
@@ -280,6 +297,11 @@ def check(args):
     ns = [int(a) for a in args[1:]] or on_disk
     rule = {f: (d / f).read_text() for f in RULEBOOKS if (d / f).exists()}
     probs = book_problems(d, rule, (d / "character-bible.md").exists())
+    es = d / "ENTITY_STATE.yaml"
+    n_open, found = open_contradiction_list(es.read_text() if es.exists() else None)
+    if n_open:
+        probs.append(f"ENTITY_STATE.yaml has {n_open} open contradiction(s) — zero allowed; no chapter can be "
+                     "finalized until each is fixed: " + "; ".join(f.split(":")[0] for f in found[:20]))
     for p in probs:
         print("BOOK: " + p)
     final = completed(load_yaml((d / "STATE.yaml").read_text()))
