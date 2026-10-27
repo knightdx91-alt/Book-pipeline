@@ -35,7 +35,18 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 CH_RX = re.compile(r"^(books/.+?)/manuscript/chapters/chapter-(\d+)\.md$")
-ODD_CH_RX = re.compile(r"^(books/.+?)/manuscript/(?!chapters/)(?:.*/)?chapter-\d+\.md$")
+# Chapter prose anywhere else in a book (manuscript/chapter-NN.md, a top-level chapters/ folder, ch01-title.md)
+# cannot be read by the gates, so it is refused rather than silently left unchecked.
+_ODD_NAME = re.compile(r"^(?:chapter|ch)[-_ ]?\d+(?:[-_ ][^/]*)?\.md$", re.I)
+
+
+def odd_chapter(p):
+    parts = p.split("/")
+    if len(parts) < 4 or parts[0] != "books" or CH_RX.match(p) or not _ODD_NAME.match(parts[-1]):
+        return False
+    if re.search(r"report|eval|outline|storyboard|script|notes|audit", parts[-1], re.I):
+        return False
+    return parts[-2] in ("manuscript", "chapters") and not ({"research", "superseded", "evaluations"} & set(parts))
 TIC_LINE = re.compile(r"verbal tics?\**\s*:\**\s*(.*)", re.I)
 # A rulebook line that hands a character a device, in any wording ("he counts things", "starts counting",
 # "prices feelings in coppers", "a counting-under-pressure tell", "lists/counts when she's coping").
@@ -180,7 +191,7 @@ def precommit():
         m = CH_RX.match(p)
         if m and st != "D":
             books.setdefault(m.group(1), set()).add(int(m.group(2)))
-        elif ODD_CH_RX.match(p) and st != "D":
+        elif odd_chapter(p) and st != "D":
             blocks.append(f"{p}: chapters must live at <book>/manuscript/chapters/chapter-N.md so the gates can "
                           "read them — this one cannot be checked")
         elif p.endswith("/STATE.yaml") and p.startswith("books/") and not p.startswith("books/_"):
