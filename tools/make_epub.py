@@ -122,7 +122,7 @@ def xhtml(title, body):
 def build_epub(cfg):
     chapters=parse(cfg["manuscript"])
     assert chapters, "no chapters parsed"
-    uid="urn:isbn:"+cfg["isbn"]
+    uid=("urn:isbn:"+cfg["isbn"]) if cfg.get("isbn") else "urn:uuid:"+cfg["uuid"]
     items=[]  # (id, href, content_str_or_path, media_type, in_spine, nav_label)
 
     # cover image
@@ -157,7 +157,7 @@ def build_epub(cfg):
         "No part of this book may be reproduced without written permission from "
         "the author, except for brief quotations in a book review.",
         *(cfg.get("copyright_extra") or []),
-        cfg.get("edition") or "Ebook Edition",f"ISBN {cfg['isbn_hyphen']}",cfg.get("publisher") or cfg["author"]]
+        cfg.get("edition") or "Ebook Edition"]+([f"ISBN {cfg['isbn_hyphen']}"] if cfg.get("isbn") else [])+[cfg.get("publisher") or cfg["author"]]
     cp='<div class="cp">'+"<br/><br/>".join(cp_lines)+"</div>"
     items.append(("copyright","copyright.xhtml", xhtml("Copyright",cp), "application/xhtml+xml", True, None))
     # dedication
@@ -221,7 +221,7 @@ def build_epub(cfg):
     opf=('<?xml version="1.0" encoding="utf-8"?>\n'
         '<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid">\n'
         '<metadata xmlns:dc="http://purl.org/dc/elements/1.1/">\n'
-        f'<dc:identifier id="bookid">urn:isbn:{cfg["isbn"]}</dc:identifier>\n'
+        f'<dc:identifier id="bookid">{uid}</dc:identifier>\n'
         f'<dc:title>{html.escape(cfg["full_title"])}</dc:title>\n'
         f'<dc:language>{cfg.get("language","en")}</dc:language>\n'
         f'<dc:creator>{html.escape(cfg["author"])}</dc:creator>\n'
@@ -318,7 +318,10 @@ def build_config(book, overrides=None):
         if cfg.get(key) and not os.path.isabs(cfg[key]):
             cfg[key] = os.path.join(book, cfg[key])
 
-    missing = [k for k in REQUIRED if not cfg.get(k)]
+    # A reading copy (reading_copy: true) may omit the ISBN: the package id becomes a
+    # stable urn:uuid and the copyright page carries no ISBN line. Never ship one to a retailer.
+    required = [k for k in REQUIRED if not (cfg.get("reading_copy") and k in ("isbn", "isbn_hyphen"))]
+    missing = [k for k in required if not cfg.get(k)]
     if missing:
         sys.exit(
             "error: missing required config: " + ", ".join(missing)
@@ -329,6 +332,11 @@ def build_config(book, overrides=None):
         if not os.path.isfile(cfg[key]):
             sys.exit(f"error: {key} not found: {cfg[key]}")
 
+    if not cfg.get("isbn"):
+        cfg["uuid"] = str(uuid.uuid5(uuid.NAMESPACE_URL, "reading-copy:" + cfg["full_title"] + ":" + cfg["author"]))
+        cfg.setdefault("edition", "Reading Copy")
+        print("note: reading copy without an ISBN — not for retail upload", file=sys.stderr)
+        return cfg
     # Strip hyphens from a real ISBN; leave a placeholder (e.g. "EBOOK-ISBN") readable.
     digits = str(cfg["isbn"]).replace("-", "").replace(" ", "")
     if re.fullmatch(r"\d{9}[\dXx]|\d{13}", digits):

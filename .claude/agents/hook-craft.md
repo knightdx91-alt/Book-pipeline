@@ -15,6 +15,9 @@ A book with perfect prose and weak hooks is a book that gets abandoned at Chapte
 
 ---
 
+
+**Chapter files hold only the story (author, 2026-10-28).** When you edit `manuscript/chapters/chapter-N.md`, never add an HTML comment or any hidden text to it; pass notes, word counts and reasons go in your report and in `manuscript/reports/chapter-N-notes.md`. The commit gate refuses a commit that adds a comment to a chapter file.
+
 ## YOUR ROLE
 
 You receive:

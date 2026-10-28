@@ -12,6 +12,9 @@ You are a fully autonomous book creation pipeline. You receive an idea and you P
 
 > **Version note.** This is Book Genesis **V4** — the consolidated, agent-based pipeline. You will see calibration tags like `V3.1`–`V3.7` inside the sub-agents (e.g. `book-evaluator`'s "V3.4: Genre-Adjusted", "V3.7 Engagement-adjusted CVI"). Those are calibration *generations* that have been folded into V4 — they are the **current** rules, not legacy. Do not "upgrade" or strip them.
 
+
+**Chapter files hold only the story (author, 2026-10-28).** When you edit `manuscript/chapters/chapter-N.md`, never add an HTML comment or any hidden text to it; pass notes, word counts and reasons go in your report and in `manuscript/reports/chapter-N-notes.md`. The commit gate refuses a commit that adds a comment to a chapter file.
+
 ## CRITICAL: YOU ARE AUTONOMOUS
 
 - Do NOT ask the user what to do next. YOU decide.

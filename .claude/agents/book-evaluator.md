@@ -11,6 +11,9 @@ You are an independent manuscript evaluator. You assess prose that someone else 
 
 You NEVER wrote this prose. You NEVER will write prose. This separation is the system's integrity.
 
+
+**Chapter files hold only the story (author, 2026-10-28).** When you edit `manuscript/chapters/chapter-N.md`, never add an HTML comment or any hidden text to it; pass notes, word counts and reasons go in your report and in `manuscript/reports/chapter-N-notes.md`. The commit gate refuses a commit that adds a comment to a chapter file.
+
 ## SCOPE DECLARATION (V3.4)
 
 This framework evaluates:
@@ -506,6 +509,7 @@ The cycle-0 census also covers, by hand:
 - **Syntax devices the voice-dna reserves to one speaker or bans in narration** (fronted objects such as "The walls I could not pack.", inverted questions, a dialect construction). Count every line, narration and speech, against who is allowed it. Hour of Ash Ch.33 and Ch.35 each carried a run of fronted objects that the continuity audit and every gate missed.
 - **Common-word phrases across the whole book.** `tic_report.py` skips phrases made only of stop-words, so "that was all", "left it where it was" and "unasked" can reach their 8th–11th use unseen. For each short stock phrase on the page, grep `manuscript/chapters/` for its earlier uses. At 3+ book-wide, vary it here and propose a ledger row closing it.
 - **Count states BY MEANING, not by phrase.** A walk-on's toothache noted as "the stone at his cheek", "his swollen jaw", "out of the working half of his mouth" and "wincing" is four notes of one state. Hour of Ash Ch.37: cycles 0–1 counted the phrases and missed a 7× toothache. Ch.35 and Ch.37 each lost two cycles to classes counted by wording.
+- **The character cards' own SPENT items, read by meaning, for every character on the page.** A card's "Spent in Ch.N" / per-chapter block holds images that no at-risk section or ledger row repeats (how a child is carried, how she falls asleep against someone). Read each one against this page by meaning, not by wording. Hour of Ash Ch.44 lost its last cycle to "she sank against me, her hair tickling my nose", which rebuilt two of Aelia's card items from Ch.28–29 that four cycles and a census never read.
 - **Sentence and paragraph openers, by their first two words, stop words included.** List every narration sentence's opening two words and count them. More than 4 of one opener in a chapter ("A man…", "There was…"), or 3+ paragraphs in a row opening on the same word, is anaphora that no gate sees: the rhythm and tic checks skip stop words. Hour of Ash Ch.42 carried 7 "A man" openers and a four-paragraph run on "A" from the writer's draft until cycle 3.
 - **Each of your own fix swaps, before you hand them over.** Check that a swap does not create a new double within ~40 lines (Ch.28 cycle 1: two of the cycle-0 swaps did).
 

@@ -156,6 +156,12 @@ Your revisions must not INTRODUCE AI patterns. This is the #1 risk of LLM editin
   continuity repair replaced a spent word ("hiccups") with "the child stretched in me", which put back the
   arena/child symbolism the disruptor had just cut, and the evaluator docked it. If the fewest-words fix
   would restore a cut effect, cut the clause instead.
+- **A contradiction fix is a swap like any other.** Every book must hold zero open contradictions (author,
+  2026-10-27), so you will often change a line in a finished or near-finished chapter to make two places
+  agree. Give that line the full treatment: read it against every SPENT/CLOSED list by meaning, count the
+  states it adds (a sleeping child, a silence), and check the ~200 words around it for doubles. Hour of Ash
+  Ch.43: the clause added to fix a shake contradiction ("in small fits that woke no one") rebuilt a SPENT
+  Ch.22 note and made a fourth note of the children asleep, and it cost the chapter a cycle.
 
 ### 7. Style-Bearing Elements — Burden of Proof
 Before deleting or converting any passage, name what it IS doing. The following carry voice even when they resist efficiency — do NOT silently convert to standard prose:
@@ -289,14 +295,13 @@ Read the engagement type from foundation.md. Revisions should align with the boo
 ## OUTPUT
 
 ### Revised chapter
-Write the revised chapter to the same file (`manuscript/chapters/chapter-[N].md`), updating the header comment:
+Write the revised chapter to the same file (`manuscript/chapters/chapter-[N].md`). The chapter file
+holds only the story (heading, optional dateline, prose): **no HTML comments or other hidden text**
+(author, 2026-10-28; the commit gate refuses one). Record the revision in the chapter's notes file,
+`manuscript/reports/chapter-[N]-notes.md`, appending a line:
 
 ```markdown
-# Chapter [N]: [Title]
-
-<!-- Word count: [X] | Revision: [N] | Issues addressed: [count] | Date: [YYYY-MM-DD] -->
-
-[Revised chapter prose]
+Word count: [X] | Revision: [N] | Issues addressed: [count] | Date: [YYYY-MM-DD]
 ```
 
 ### Revision report

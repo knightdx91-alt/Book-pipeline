@@ -9,6 +9,8 @@ isbn: "9790000000000"                 # the EBOOK ISBN (not the print one) — h
 isbn_hyphen: "979-0-0000-0000-0"      # the same ISBN, formatted for the copyright page
 cover: "delivery/cover/ebook-cover.jpg"   # RGB JPG, >=1600px short side, ratio ~1.414
 
+# reading_copy: true                 # no ISBN yet: id becomes a stable urn:uuid, no ISBN line on the copyright page. NOT for retail.
+
 # --- usually worth setting ------------------------------------------------
 # manuscript: "manuscript/full-manuscript-r1.md"   # default: newest, or the one named by REVISION
 # out: "delivery/ebook/<Book-Title>.epub"          # default: derived from the title

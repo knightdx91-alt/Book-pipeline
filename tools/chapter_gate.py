@@ -21,6 +21,10 @@ What it checks, per book with staged chapter work (books/<book>/manuscript/chapt
     - Draft (not in STATE.yaml chapters.completed): reported, not blocking. Checkpoint freely.
     - Finished (in chapters.completed): must be ALL CLEAN.
 
+  Every changed chapter: may not ADD hidden text (HTML comments). Chapter files hold only the story;
+    working notes (scene budgets, word counts, pass logs) go to manuscript/reports/chapter-N-notes.md
+    (author, 2026-10-28). Comments already in older books' chapters are not re-checked.
+
   Every chapter newly added to chapters.completed: also needs evaluations/chapter-N-eval.md and a
   STATE.yaml score at or above the Genesis Floor (GENESIS_FLOOR in .claude/pipeline.conf, 8.5), and the
   book's ENTITY_STATE.yaml must hold ZERO open contradictions (author, 2026-10-27; tools/contradiction_check.py).
@@ -207,6 +211,18 @@ def precommit():
         elif p.endswith("/STATE.yaml") and p.startswith("books/") and not p.startswith("books/_"):
             books.setdefault(p[:-len("/STATE.yaml")], set())
 
+    # Chapter files hold only the story (author, 2026-10-28): working notes go to
+    # manuscript/reports/chapter-N-notes.md, never into the chapter as hidden HTML comments.
+    for book, changed in sorted(books.items()):
+        for n in sorted(changed):
+            path = f"{book}/manuscript/chapters/chapter-{n}.md"
+            added = [l[1:] for l in git("diff", "--cached", "-U0", "--", path, check=False).splitlines()
+                     if l.startswith("+") and not l.startswith("+++") and ("<!--" in l or "-->" in l)]
+            if added:
+                blocks.append(f"{path} adds hidden text (HTML comments) — chapter files hold only the story; put "
+                              f"working notes in {book}/manuscript/reports/chapter-{n}-notes.md\n      " +
+                              "\n      ".join(a.strip()[:100] for a in added[:3]))
+
     for book, changed in sorted(books.items()):
         bookdir = ROOT / book
         st_new, st_old = load_yaml(show(f":{book}/STATE.yaml")), load_yaml(show(f"HEAD:{book}/STATE.yaml"))
@@ -282,7 +298,7 @@ def precommit():
         for b in blocks:
             print("  - " + b, file=sys.stderr)
         print("\nFix it and commit again. A chapter that is not yet clean stays out of STATE.yaml chapters.completed — "
-              "drafts are never blocked.", file=sys.stderr)
+              "drafts are otherwise never blocked.", file=sys.stderr)
         return 1
     return 0
 

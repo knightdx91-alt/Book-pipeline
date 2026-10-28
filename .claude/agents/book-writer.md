@@ -62,11 +62,12 @@ BEFORE you write, and checking your running count AS you write.
 
 **Before the first sentence — build a scene budget.** Read the chapter's word Target from
 the outline (`Σ` / chapter target). Break the chapter into its scenes/beats and assign each
-a word allotment that sums to the Target (leave ~5% headroom). Write the budget as an HTML
-comment at the top of the file so you can steer against it, e.g.:
+a word allotment that sums to the Target (leave ~5% headroom). Write the budget at the top of
+the chapter's NOTES file, `manuscript/reports/chapter-[N]-notes.md`, so you can steer against it
+(never in the chapter file itself; see "Chapter files hold only the story" below), e.g.:
 
 ```
-<!-- SCENE BUDGET (Target 7,900): opening/hook 900 | negotiation 2,600 | Drusus intro 1,800 | conditional-yes turn 1,600 | legate seed + pull 1,000 -->
+SCENE BUDGET (Target 7,900): opening/hook 900 | negotiation 2,600 | Drusus intro 1,800 | conditional-yes turn 1,600 | legate seed + pull 1,000
 ```
 
 A chapter that comes in short almost always has too FEW scenes or beats for its target —
@@ -395,16 +396,28 @@ This sentence should NOT be in a climactic moment. It should be in a quiet one. 
 
 ## OUTPUT
 
-Write the chapter to `manuscript/chapters/chapter-[N].md` with this header:
+Write the chapter to `manuscript/chapters/chapter-[N].md`:
 
 ```markdown
 # Chapter [N]: [Title]
 
-<!-- SCENE BUDGET (Target [Y]): [beat 1] N | [beat 2] N | ... (sums to Target) -->
-<!-- Word count: [X] | Target: [Y] | Anchor: [the emotional anchor] -->
+#### *[dateline, if the book uses them]*
 
 [Chapter prose begins here]
 ```
+
+**Chapter files hold only the story (author, 2026-10-28).** No HTML comments, no hidden text of
+any kind in `chapters/`: the heading, the optional dateline, and the prose, nothing else. Every
+working note (scene budget, word counts, target, anchor, pass logs, the reason a chapter lands
+short) goes in `manuscript/reports/chapter-[N]-notes.md`:
+
+```markdown
+# Chapter [N]: notes
+SCENE BUDGET (Target [Y]): [beat 1] N | [beat 2] N | ... (sums to Target)
+Word count: [X] | Target: [Y] | Anchor: [the emotional anchor]
+```
+
+The commit gate (`tools/chapter_gate.py`) refuses a commit that adds an HTML comment to a chapter file.
 
 After writing, save a self-report to `manuscript/reports/chapter-[N]-report.md` (never inside `chapters/` — the mechanical gates glob `chapter-*.md` there):
 
