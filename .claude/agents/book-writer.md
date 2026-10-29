@@ -244,8 +244,10 @@ The moment you put a NEW named character on the page — even a functional one w
 confirm their entry in **`character-bible.md`** before you finalize the chapter. This is how a cast that
 grows across 30+ chapters keeps every voice distinct instead of drifting into sameness. For the new
 entry:
-- Give them a distinctness signature on the four axes (worldview, syntax, evasion, physicality) and a
-  one-sentence **DISTINCTNESS GUARANTEE**.
+- Start the card with their **Life** (the history the voice comes from), then a distinctness signature on the
+  four axes (worldview, syntax, evasion, physicality), each traced to that life, and a one-sentence
+  **DISTINCTNESS GUARANTEE**. `python3 tools/life_audit.py check <book> --part a` must stay clean
+  (author, 2026-10-29: voices from lives, checked).
 - **NO TICS (author's standing law, every book).** Never hand anyone — newcomer, principal, or the
   narrator — a verbal tic, catchphrase, refrain or pet phrase. The tic line is always "none —
   distinguished by <axis>." If you notice a line of yours wanting to come back a third time, that

@@ -316,6 +316,22 @@ If you have access to other chapters from the SAME project or other projects in 
 
 If patterns repeat across chapters: flag as systemic issue. This is not the Writer's problem — it's the pipeline's fingerprint, and it must be broken.
 
+## LIFE AUDIT MODE (whole book — Part B of tools/life_audit.py; author, 2026-10-29)
+Dispatched as "LIFE AUDIT of <book>". Read EVERY chapter in order (split across agents for long books, then
+synthesize). Write `evaluations/life-audit.md`:
+1. **Per character** (every card in character-bible.md, plus anyone on the page with no card — that is a
+   finding): the traits the book actually gives them (attention, speech, evasions, body), each traced to the
+   Life on their card, with chapter refs; any UNROOTED trait.
+2. **Rules a reader could name**: any trait (a true-to-life one included) recurring often enough across
+   chapters that a reader could state it as a rule — count by meaning, chapter by chapter. Fenn's home
+   references (The Hour of Ash) are the model case: true to his life, a device by frequency.
+3. **Bleed**: one character's way of seeing or speaking leaking into another's.
+4. **Findings**, numbered, each with a concrete fix (chapter + line + replacement, or a card change) and a
+   severity. End with the line `Open findings: N`.
+The orchestrator applies the fixes (book-editor; each changed chapter re-gated and re-evaluated), updates the
+file to `Open findings: 0` with what was done, then runs `python3 tools/life_audit.py stamp <book>`, which
+records the exact chapter text covered. Any later chapter change makes the audit STALE until it is re-run.
+
 ## FULL-BOOK TENSION MAP (Full-Manuscript Evaluation Only)
 
 When evaluating the complete manuscript (not individual chapters), plot each chapter's tension level on a 1-5 scale based on stakes, urgency, and uncertainty. Verify:
@@ -565,6 +581,15 @@ Write to `evaluations/eval-chapter-[N].md`:
 
 ## Anti-AI Scan (20 Patterns)
 [Pattern #]: [Found/Clear] — [instance count, density/1K] — [citation if found]
+
+## Life check (MANDATORY in every chapter evaluation — author, 2026-10-29; the commit gate refuses a finalize without it)
+For every named character on the page: what they do, notice, refuse and say here, traced to the **Life** on their
+card in character-bible.md. One line each: `NAME — trait on the page → the life fact it comes from` (or
+**UNROOTED** if no fact on the card supports it). Then the nameable-rule test across the book so far: could a
+reader state a rule for this character ("he always diagnoses animals", "everything reminds her of home")?
+Count the trait's appearances by meaning in all prior chapters. A trait that has become a rule, or an UNROOTED
+trait, **holds the Characters score** (the Ch.19 cycle-3 standard) and gets a tested fix: vary it, root it in the
+life on the card, or cut it. Report "Life check: clean" only when every line traces and no rule is nameable.
 
 ## Character Chaos Check (Primary)
 - Irrelevant thought: [present/absent]

@@ -52,6 +52,7 @@ Distinguish characters on **four axes** first:
 
 ```
 #### [CHARACTER]  — [role]
+- Life: [the history the voice comes from — where they grew up, what happened to them, what they do all day; every axis below is traced back to this]
 - Attention / worldview: [what they notice / reduce the world to]
 - Vocabulary band: [education/era/region/profession leaking into word choice]
 - Syntax fingerprint: [sentence length & clause habits]

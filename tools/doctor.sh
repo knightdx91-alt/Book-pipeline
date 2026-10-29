@@ -219,6 +219,15 @@ PY
     && ok "character-bible.md present" \
     || warn "no character-bible.md — chapter writes are blocked until it exists; run: bash tools/ensure-character-bible.sh ${d#$ROOT/} and populate it (docs/CHARACTER-BIBLE.md)"
 
+  # Voices from lives (author, 2026-10-29): Part A (bible cards) and Part B (whole-book life audit).
+  local la
+  la="$(python3 "$ROOT/tools/life_audit.py" check "${d#$ROOT/}" 2>/dev/null | grep -E '^[^ ].*PART [AB]' | sed 's/^[^ ]* //')"
+  if python3 "$ROOT/tools/life_audit.py" check "${d#$ROOT/}" >/dev/null 2>&1; then
+    ok "life audit done (every character card built from a life; whole-book audit current)"
+  else
+    warn "life audit NOT done — $(printf '%s' "$la" | tr '\n' ';' | sed 's/;$//') — python3 tools/life_audit.py check ${d#$ROOT/}"
+  fi
+
   # The gate kit must match books/_template (chapter commits are refused until it does).
   if python3 "$ROOT/tools/sync_gates.py" --check "$d" >/dev/null 2>&1; then
     ok "gate kit current with books/_template (settings in tools/gate_config.py)"

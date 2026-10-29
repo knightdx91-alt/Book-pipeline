@@ -467,6 +467,17 @@ Two thresholds apply to every chapter:
 
 Then advance to the next chapter's Step A. (Continuity dependency: the next writer reads THIS now-finalized chapter.)
 
+### VOICES FROM LIVES — check it whenever you touch a book (author, 2026-10-29)
+On starting work in ANY book run `python3 tools/life_audit.py check <book>`.
+- **Part A not clean** (a character card lacks its Life or an axis): fix the bible first (book-architect or
+  book-editor, from the book's source/foundation and the chapters on the page). The commit gate refuses to
+  finalize any chapter until Part A is clean.
+- **Part B missing or STALE** on a book with chapters: dispatch book-evaluator in LIFE AUDIT mode, apply its
+  fixes, set `Open findings: 0`, then `python3 tools/life_audit.py stamp <book>`. Phase 4 does not start, and a
+  book is not "done", until Part B is CURRENT.
+- Every chapter evaluation carries a `## Life check` section (book-evaluator.md); the gate refuses a finalize
+  without it.
+
 ### PHASE 4: FULL-MANUSCRIPT EVALUATION (after all chapters pass)
 
 ```

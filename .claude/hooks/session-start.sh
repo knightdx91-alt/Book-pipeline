@@ -260,6 +260,21 @@ if [ "${REQUIRE_CHARACTER_BIBLE:-on}" = "on" ] && [ -x "$REPO/tools/ensure-chara
 fi
 
 # ---------------------------------------------------------------------------
+# 7b) Voices from lives (author, 2026-10-29). List every book whose characters are not yet shown to
+#     come from their lives: Part A (each card in character-bible.md has Life + the four axes + tic
+#     "none") and Part B (evaluations/life-audit.md current, 0 open findings). Finalizing a chapter is
+#     refused without Part A; tools/life_audit.py check <book> shows the detail.
+# ---------------------------------------------------------------------------
+if [ "${LIFE_AUDIT_NOTICE:-on}" = "on" ] && [ -f "$REPO/tools/life_audit.py" ]; then
+  LIFE_TODO="$(python3 "$REPO/tools/life_audit.py" status 2>/dev/null | grep -v 'no character-bible.md; audit n/a' || true)"
+  if [ -n "$LIFE_TODO" ]; then
+    echo "🧬 Books whose life audit is NOT done (every voice must come from the character's life —"
+    echo "   python3 tools/life_audit.py check <book>; docs/CHARACTER-BIBLE.md → 'Voices from lives'):"
+    printf '%s\n' "$LIFE_TODO" | sed 's/^/     - /'
+  fi
+fi
+
+# ---------------------------------------------------------------------------
 # 8) The commit gate. Point git at .githooks so tools/chapter_gate.py runs on EVERY commit, and say
 #    if any book's gate kit lags the template (its chapter commits are refused until it is synced).
 #    Switch: CHAPTER_GATES in .claude/pipeline.conf.

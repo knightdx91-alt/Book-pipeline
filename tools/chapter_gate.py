@@ -25,7 +25,9 @@ What it checks, per book with staged chapter work (books/<book>/manuscript/chapt
     working notes (scene budgets, word counts, pass logs) go to manuscript/reports/chapter-N-notes.md
     (author, 2026-10-28). Comments already in older books' chapters are not re-checked.
 
-  Every chapter newly added to chapters.completed: also needs evaluations/chapter-N-eval.md and a
+  Every chapter newly added to chapters.completed: also needs a character bible whose every card is built
+  from the character's life (tools/life_audit.py check <book> --part a), and an evaluation with a
+  "## Life check" section (author, 2026-10-29). It also needs evaluations/chapter-N-eval.md and a
   STATE.yaml score at or above the Genesis Floor (GENESIS_FLOOR in .claude/pipeline.conf, 8.5), and the
   book's ENTITY_STATE.yaml must hold ZERO open contradictions (author, 2026-10-27; tools/contradiction_check.py).
 
@@ -254,6 +256,22 @@ def precommit():
             if sc is None or sc < floor:
                 blocks.append(f"{book}: chapter {n} is being finalized with STATE score {sc} (Genesis Floor {floor} required)")
         if newly_final:
+            # Voices from lives (author, 2026-10-29): every card in the bible carries the character's life and
+            # the four axes, and each newly finished chapter's evaluation checks its characters against them.
+            sys.path.insert(0, str(ROOT / "tools"))
+            import life_audit
+            bible_text = show(f":{book}/character-bible.md")
+            pa = life_audit.part_a(bookdir, bible_text) if bible_text is not None else ["no character-bible.md"]
+            if pa:
+                blocks.append(f"{book}: chapter(s) {sorted(newly_final)} cannot be finalized until every character card "
+                              f"is built from the character's life ({len(pa)} card problem(s); "
+                              f"python3 tools/life_audit.py check {book} --part a)\n      " + "\n      ".join(pa[:6]))
+            for n in sorted(newly_final):
+                ev = next((t for t in (show(f":{book}/evaluations/{f}") for f in
+                                       (f"chapter-{n}-eval.md", f"chapter-{n:02d}-eval.md")) if t), "")
+                if ev and not re.search(r"^#{1,4}\s*Life check", ev, re.M | re.I):
+                    blocks.append(f"{book}: chapter {n}'s evaluation has no '## Life check' section — the evaluator must "
+                                  "check every character on the page against the life on their card (book-evaluator.md)")
             n_open, found = open_contradiction_list(show(f":{book}/ENTITY_STATE.yaml"))
             if n_open:
                 blocks.append(f"{book}: chapter(s) {sorted(newly_final)} cannot be finalized while ENTITY_STATE.yaml has "
@@ -320,6 +338,11 @@ def check(args):
                      "finalized until each is fixed: " + "; ".join(f.split(":")[0] for f in found[:20]))
     for p in probs:
         print("BOOK: " + p)
+    sys.path.insert(0, str(ROOT / "tools"))
+    import life_audit
+    done, line = life_audit.status_line(d)
+    print("LIFE: " + ("done — " if done else "NOT DONE — ") + line.split(": ", 1)[1] +
+          ("" if done else f"  (python3 tools/life_audit.py check {d.relative_to(ROOT).as_posix()})"))
     final = completed(load_yaml((d / "STATE.yaml").read_text()))
     bad = len(probs)
     with ThreadPoolExecutor(max_workers=min(4, os.cpu_count() or 2)) as ex:

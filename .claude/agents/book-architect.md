@@ -437,6 +437,8 @@ GUARANTEE** — the one sentence that makes this voice impossible to confuse wit
 For every character who speaks in 2+ scenes, a card the Writer and Dialogue Polish can write FROM:
 ```
 #### [Character]
+- Life: [the history this voice comes from — upbringing, work, losses, what they do all day. REQUIRED on every card
+  (author, 2026-10-29). Every axis below must trace back to a fact here; a trait with no root in the life is a rule, not a voice]
 - Vocabulary band: [education/era/region/profession leaking into word choice]
 - Syntax fingerprint: [sentence length & clause habits — "clips, never subordinates" / "spirals, comma-spliced"]
 - Rhythm: [fragments vs full clauses; questions vs statements]
@@ -448,6 +450,11 @@ For every character who speaks in 2+ scenes, a card the Writer and Dialogue Poli
 - DISTINCTNESS GUARANTEE: [one sentence — the sharpest marker + what it contrasts against]
 - Sample line: [one line only this character could say]
 ```
+
+**Voices from lives — checked, not just asked for (author, 2026-10-29).** `python3 tools/life_audit.py check <book> --part a`
+must report the bible CLEAN before you hand off: every card carries a **Life** field and all four axes, each
+traced to that life, plus `Verbal tic: none — distinguished by …`. Animal cards need the Life field only. The
+commit gate refuses to finalize any chapter of a book whose bible fails this.
 
 ### 3. Voice Differentiation Matrix
 The cover-the-name test, pre-solved. For each speaking character, the single sharpest marker that separates them from everyone else. If any two share their sharpest marker, differentiate further before finishing.

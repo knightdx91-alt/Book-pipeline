@@ -69,6 +69,29 @@ are separated on four axes, in roughly this order of power:
 
 There is no fifth thing. **Nobody gets a verbal tic.**
 
+## Voices from lives — every book, checked (author, 2026-10-29)
+
+The no-tics law says what a character must not have. This is the positive half: **every character is
+distinct because of their life**, and stays so across the whole book. "Done" has two parts, both checked
+by `python3 tools/life_audit.py check <book>`:
+
+- **Part A — the bible (mechanical).** Every card has a **Life** field (the history the voice comes from:
+  upbringing, work, losses, what they do all day; `Life:`, `Life it comes from:`, `Source facts:`,
+  `History:` or `Backstory:`), the four axes, each traced to that life, and `Verbal tic: none —
+  distinguished by …`. Animal cards need the Life field only.
+- **Part B — the whole-book life audit (judgment).** book-evaluator in LIFE AUDIT mode reads every chapter
+  and writes `evaluations/life-audit.md`: each character's traits traced to their life, any trait with no
+  root in it, and any true-to-life trait that has become a rule a reader could name through repetition
+  (Fenn's home references in The Hour of Ash are the model case). Fixes are applied, the file ends
+  `Open findings: 0`, and `python3 tools/life_audit.py stamp <book>` records the exact chapter text it
+  covered; any later chapter change makes it STALE.
+
+**Where it is checked:** SessionStart lists every book that is not done; writing a chapter in such a book
+prints a notice (once per book per session); `bash tools/doctor.sh` reports it per book;
+`python3 tools/chapter_gate.py check <book>` prints a `LIFE:` line. **Where it is enforced:** the commit
+gate refuses to finalize a chapter unless Part A is clean and the chapter's evaluation has a
+`## Life check` section; Phase 4 does not start, and a book is not done, until Part B is CURRENT.
+
 ## NO TICS — the author's standing law (hard, every book, permanently)
 
 Ruled by the author on 2026-10-18 and not negotiable per book: **the tic budget is zero.**
