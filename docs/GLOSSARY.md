@@ -111,6 +111,10 @@ CVI-Legacy input, and the reason the continuity guardian must distinguish intent
 emotional ("this destroyed me"). Scored with a max-weighted formula so a book strong in one
 channel isn't penalized for being weak in the others.
 
+**Sitcom quip** — anti-AI pattern #21: a character commenting on their own feelings with a
+polished comic tag ("I'll be upset about it loudly, for hours"), usually on an emotional peak.
+Written, not said. A quip that returns as a callback is a catchphrase, so it also breaks the no-tics law.
+
 **Structural variety rule** — books must not all converge on ~20 chapters of ~5,000 words in
 three visible acts with quarter-mark turning points. Chapter count and length emerge from
 the beats; the book *total* is the only word gate.

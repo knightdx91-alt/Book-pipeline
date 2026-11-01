@@ -190,7 +190,7 @@ Before deleting or converting any passage, name what it IS doing. The following 
 2. Rewrite dialogue so the surface conversation and the real conversation are different
 3. Add action beats that reveal what dialogue hides
 
-### "AI patterns detected" (now 20 patterns)
+### "AI patterns detected" (now 21 patterns)
 1. For each flagged pattern:
    - Locate the exact passage
    - Identify what the passage is TRYING to do
@@ -201,7 +201,7 @@ Before deleting or converting any passage, name what it IS doing. The following 
    - Rule of three → Use two, or four, or one
    - Described emotions → Delete the label, add a physical detail or action
    - Pseudo-philosophical closing → End on an image, action, or question instead
-3. Specific fixes for deep patterns 11-20:
+3. Specific fixes for deep patterns 11-21:
    - Explanatory Extension → Cut the explanation. Leave the observation raw. Trust the reader.
    - Binary Negation → Replace with direct assertion. "A sustained carrier wave" not "Not a blip. Not a transient."
    - Precision Flex → Replace unnecessary exact numbers with vague human language where appropriate.
@@ -212,6 +212,7 @@ Before deleting or converting any passage, name what it IS doing. The following 
    - Thematic Echo Chamber → Replace some thematic details with pure TEXTURE (30-40% of details should be noise).
    - Graduated Reveal → Vary chapter structure. Not everything is normal → anomaly → escalate → close.
    - Emotional Temperature Report → Make body check-ins irregular. Silent for pages, then sudden.
+   - Sitcom Quip → Cut the comic tag and say the plain thing, or nothing ("I'll say she slipped her picket." and stop). If the character really is a joker, give them a joke that comes from their life and this moment, said once, never brought back as a callback. At an emotional peak, prefer the plain line: the feeling does the work.
 
 ### "Emotional peak doesn't land"
 1. Check: is there sufficient BUILDUP before the peak?

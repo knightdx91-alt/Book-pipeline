@@ -363,6 +363,7 @@ But also:
 - **Characters trail off.** Not every thought finishes.
 - **Silence exists.** Sometimes nobody talks for a paragraph. The silence is the dialogue.
 - **"Said" is invisible.** Use it. "Exclaimed," "declared," "opined" are not — avoid.
+- **No sitcom quips** (anti-AI #21). A character does not comment on their own feelings with a polished comic tag ("I'll be upset about it loudly, for hours"), least of all at an emotional peak, and no quip ever comes back as a callback. Ask of every witty line: would this person, now, say it — or am I being clever?
 
 ## REALISM CONSTRAINTS
 

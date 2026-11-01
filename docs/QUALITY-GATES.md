@@ -75,12 +75,12 @@ Plus the **Tomorrow Test** (what concrete anchors does the reader still remember
 the **Discovery Test** on chapter 1 (BUY / MAYBE / PUT BACK from three pages) and the
 **Residue Test** on the final chapter (emotional residue, not a cliffhanger).
 
-## The 20-pattern anti-AI scan
+## The 21-pattern anti-AI scan
 
 Ten surface patterns (forced symmetry, empty poetic vocabulary, rule of three, excessive
 em-dashes, empty metaphors, "And" openings, pseudo-philosophical closings, excessive
 parallelism, over-smooth transitions, described emotions) and ten deep ones. The deep ones
-are the ones that matter, because they survive editing:
+are the ones that matter, because they survive editing (#21 was added 2026-11-01):
 
 **#11 Explanatory Extension** — observations that explain themselves; similes with an
 extension that unpacks the comparison. The single most reliable AI fingerprint, and the
@@ -93,7 +93,13 @@ wrong impressions), #16 philosophical asides (thoughts that work on coffee mugs)
 dialogue (orderly turn-taking, no interruptions or cross-talk), #18 thematic echo chamber
 (every detail resonates; zero texture, zero noise), #19 graduated reveal (the same
 establish → anomaly → escalate → close shape every chapter), #20 emotional temperature
-reports at even intervals.
+reports at even intervals, #21 **the sitcom quip** — a character commenting on their own
+feelings with a polished comic tag, often announcing how they will react ("I'll be upset
+about it loudly, for hours"), usually on an emotional peak, where it undercuts the feeling.
+Test: would this person, now, say it, or is the author being clever? A quip that returns as
+a callback is a catchphrase, so it also breaks the no-tics law.
+
+The bands below were benchmarked on patterns 1–20 and stay the same with #21.
 
 Scoring is by **density per 1,000 words**, not raw count, and thresholds are
 **genre-adjusted** — human bestsellers score 0–13/20 on this scan, and commercial fiction

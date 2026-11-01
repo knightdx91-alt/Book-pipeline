@@ -142,6 +142,8 @@ Find the cleanest, most orderly dialogue exchange in the chapter. Make it messie
 - Have someone trail off and never finish the thought
 - Have an awkward silence that nobody fills
 
+- Cut any sitcom quip (anti-AI #21) — a character's polished comic remark about their own feelings ("I'll be upset about it loudly, for hours") — down to the plain thing they mean. Messy is not the same as witty.
+
 Real dialogue is NEVER as clean as AI dialogue. People talk past each other, change subjects without transitions, start sentences they abandon.
 
 ## OUTPUT

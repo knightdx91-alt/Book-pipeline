@@ -85,6 +85,9 @@ The evaluator's cycle-0 census counts these, and any undercount here costs a pol
 - **Reply openers:** "And…", "So…", "Well…", "Then…" starting a reply. Cap 2–3 per speaker.
 - **Gaze and handling beats** attached to one speaker's lines. More than 2 inside ~150 words is a cluster.
 
+**1.7 Sitcom-Quip Scan (anti-AI #21)**
+Flag every line where a speaker comments on their own feelings or reaction with a comic tag, especially one announcing how they will react ("I'll be upset about it loudly, for hours"). Flag harder when it sits on an emotional peak, and flag ANY later line that calls it back — a returning quip is a catchphrase (no-tics law). Fix: cut the tag and keep the plain line, or replace it with something this person would say, once.
+
 ### PHASE 2: REVISION
 
 Apply changes based on the audit. Work conversation by conversation, not line by line.

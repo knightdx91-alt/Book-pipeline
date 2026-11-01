@@ -27,7 +27,7 @@ book inherits the improvement. That is the repo's UPDATE RULE.
 | `dialogue-polish` | Dialogue-only surgery; cover-the-name test | chapter, voice cards | edits chapter in place |
 | `hook-craft` | The first and last 3–5 sentences | chapter, outline | edits chapter in place |
 | `book-disruptor` | Anti-AI disruption; simile surgery | chapter, anti-pattern budget | edits chapter in place |
-| `book-evaluator` | Genesis Score, CVI, reader simulation, 20-pattern scan | chapter + all specs | `evaluations/eval-chapter-N.md` |
+| `book-evaluator` | Genesis Score, CVI, reader simulation, 21-pattern scan | chapter + all specs | `evaluations/eval-chapter-N.md` |
 | `book-editor` | Targeted revision against named findings | evaluation findings | edits chapter in place |
 | `book-packager` | Editorial package + production prep | manuscript, foundation | `delivery/` |
 | `book-orchestrator` | Runs all of the above; never writes prose | everything | `STATE.yaml` |
