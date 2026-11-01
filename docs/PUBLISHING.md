@@ -52,6 +52,22 @@ filename — which matters, because the three wraps in a `delivery/` folder look
 `completed-books/`, so a wrong-colour-space or profile-carrying print file fails there
 too instead of at the upload form.
 
+### The dust jacket (hardcover)
+
+A jacketed hardcover is built by `tools/compose_jacket.py` from the **same** `delivery/cover.yaml`, plus a
+`jacket:` block: the hardcover ISBN, the front- and back-flap copy, and the geometry (panel width and
+height, spine, flap, wrap, bleed, and the template's document size) copied from IngramSpark's **Dust Jacket
+Cover Template** for that ISBN. Layout: back flap | wrap | back panel | spine | front panel | wrap | front flap.
+
+```bash
+python3 tools/compose_jacket.py books/<slug> --estimate   # proof geometry before the template exists
+python3 tools/compose_jacket.py books/<slug>              # from the template numbers in cover.yaml
+```
+
+`--estimate` stamps the PDF "PROOF GEOMETRY" so it is never uploaded. Front art is placed over the front
+panel and its wrap, so supply it at ≥ 300 ppi across (panel width + wrap) × (panel height + 2 × bleed).
+Convert for upload with `bash tools/make_noicc.sh cmyk`, as for the wrap.
+
 ### The cover wrap
 
 Start by taking the specs — trim, stock, page count, ISBN, art:

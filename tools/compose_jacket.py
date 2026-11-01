@@ -1,0 +1,231 @@
+#!/usr/bin/env python3
+"""
+Compose a print-ready hardcover DUST JACKET for any book (author, 2026-11-01: "make sure we are able to
+make it a full cover or jacket"). The jacketed twin of tools/compose_wrap.py, and the shared version of
+the one-off books/sygl-book/delivery/cover/build_jacket.py.
+
+    python3 tools/compose_jacket.py books/<slug>              # build from delivery/cover.yaml
+    python3 tools/compose_jacket.py books/<slug> --estimate   # PROOF geometry before the template exists
+    python3 tools/compose_jacket.py books/<slug> --out /tmp/jacket-proof.pdf
+
+Layout, left to right (all inside one bleed box):
+    back flap | wrap | back panel | spine | front panel | wrap | front flap
+
+It reads the SAME delivery/cover.yaml as compose_wrap.py (palette, fonts, styles, front art, spine text,
+back-panel blocks, author block, barcode), plus a `jacket:` block:
+
+    jacket:
+      isbn: 979-...                 # the HARDCOVER ISBN (each edition has its own); EAN-13 on the back panel
+      # geometry: copy these from IngramSpark's own "Dust Jacket Cover Template" for that ISBN.
+      panel_width: 6.438            # one board panel (front or back), trim edge to fold
+      panel_height: 9.25
+      spine: 0.813
+      flap: 3.25
+      wrap: 0.25                    # the board-edge wrap between panel and flap
+      bleed: 0.125
+      page: {width: 24.0, height: 12.5, art_x: 2.5625, art_y: 0.5}   # optional: the template's full
+                                    # document size and where the bleed box sits on it (IngramSpark
+                                    # wants the PDF at the template's document size)
+      front_flap: [{style: fpara, text: "..."}]   # flowed top-down; styles from `styles:`
+      back_flap:  [{style: fpara, text: "..."}]   # e.g. ABOUT THE AUTHOR, ALSO BY
+
+WHAT IT DOES NOT DO: design the front. The front art (with its title and author already on it, as the
+ebook cover has) is placed over the front panel and its wrap, scale-to-fill, centre crop. The flaps, back
+panel and spine are set on the palette background. Output is an RGB proof; convert for upload with
+    bash tools/make_noicc.sh cmyk <jacket.pdf> <jacket-CMYK-noicc.pdf>
+
+THE GEOMETRY MUST COME FROM INGRAMSPARK'S TEMPLATE FOR THE HARDCOVER ISBN. --estimate derives proof numbers
+from the trim and page count (panel = trim + 0.438 x trim + 0.25; spine = pages x paper factor + 0.07) so
+the design can be seen early; the PDF is then stamped "PROOF GEOMETRY" and must not be uploaded.
+"""
+import argparse
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import compose_wrap as cw  # noqa: E402  (shared fonts, styles, barcode, art fitting, defaults)
+import yaml  # noqa: E402
+from reportlab.lib.colors import Color  # noqa: E402
+from reportlab.lib.units import inch  # noqa: E402
+from reportlab.pdfgen import canvas as rl_canvas  # noqa: E402
+from reportlab.platypus import Frame, Paragraph  # noqa: E402
+
+
+def flow(c, blocks, styles, x, y, w, h, where):
+    items = []
+    for i, blk in enumerate(blocks or []):
+        st = blk.get("style")
+        if st not in styles:
+            sys.exit(f"ERROR: {where}[{i}] uses style '{st}', not defined under styles: {sorted(styles)}")
+        items.append(Paragraph(blk.get("text", ""), styles[st]))
+    if not items:
+        return
+    Frame(x, y, w, h, leftPadding=0, rightPadding=0, topPadding=0, bottomPadding=0,
+          showBoundary=0).addFromList(items, c)
+    if items:
+        print(f"  WARNING: {len(items)} block(s) in {where} did not fit and were dropped.", file=sys.stderr)
+
+
+def build(book_dir, out_path=None, estimate=False):
+    book_dir = os.path.abspath(book_dir)
+    cfg_path = os.path.join(book_dir, "delivery", "cover.yaml")
+    if not os.path.exists(cfg_path):
+        sys.exit(f"ERROR: no cover config at {cfg_path} (start from books/_template/delivery/cover.yaml)")
+    cfg = cw.deep_merge(cw.DEFAULTS, yaml.safe_load(open(cfg_path, encoding="utf-8")) or {})
+    jk = cfg.get("jacket") or {}
+
+    def bookpath(p):
+        return p if os.path.isabs(p) else os.path.join(book_dir, p)
+
+    # ---- geometry --------------------------------------------------------------------------------
+    trim = cfg["trim"]
+    if estimate:
+        pages = int(cw.require(cfg, "pages"))
+        paper = cfg["paper"]
+        factor = float(paper["factor"]) if paper.get("factor") is not None else \
+            cw.PAPER_STOCKS[str(paper.get("stock", "cream50")).lower()]
+        g = {"panel_width": float(trim["width"]) + 0.438, "panel_height": float(trim["height"]) + 0.25,
+             "spine": round(pages * factor + 0.07, 3), "flap": 3.25, "wrap": 0.25, "bleed": 0.125}
+    else:
+        missing = [k for k in ("panel_width", "panel_height", "spine", "flap", "wrap") if jk.get(k) is None]
+        if missing:
+            sys.exit("ERROR: jacket geometry missing: " + ", ".join(missing) +
+                     " — copy them from IngramSpark's Dust Jacket Cover Template for the hardcover ISBN, "
+                     "or run with --estimate for a proof.")
+        g = {k: float(jk[k]) for k in ("panel_width", "panel_height", "spine", "flap", "wrap")}
+        g["bleed"] = float(jk.get("bleed", 0.125))
+    PW, PH, SP, FL, WR, BL = (g[k] for k in ("panel_width", "panel_height", "spine", "flap", "wrap", "bleed"))
+    SAFE = float(trim.get("safe", 0.375))
+    art_w = 2 * FL + 2 * WR + 2 * PW + SP + 2 * BL
+    art_h = PH + 2 * BL
+    page = jk.get("page") or {}
+    page_w = float(page.get("width", art_w)) if not estimate else art_w
+    page_h = float(page.get("height", art_h)) if not estimate else art_h
+    ox = float(page.get("art_x", 0)) if not estimate else 0.0
+    oy = float(page.get("art_y", 0)) if not estimate else 0.0
+    if page_w + 1e-6 < art_w + ox or page_h + 1e-6 < art_h + oy:
+        sys.exit(f"ERROR: jacket.page ({page_w}x{page_h}) is smaller than the bleed box ({art_w:.3f}x{art_h:.3f}) at its offset")
+
+    # x positions of each trim-edge panel, measured from the page origin
+    x0 = ox + BL
+    x_bflap = x0
+    x_back = x_bflap + FL + WR
+    x_spine = x_back + PW
+    x_front = x_spine + SP
+    x_fflap = x_front + PW + WR
+    y0 = oy + BL
+
+    isbn = jk.get("isbn") or (None if estimate else None)
+    bc_cfg = cfg["barcode"]
+    if bc_cfg.get("enabled", True) and not isbn and not estimate:
+        sys.exit("ERROR: jacket.isbn (the HARDCOVER ISBN) is required for the barcode, "
+                 "or set barcode.enabled: false")
+    if isbn:
+        cw.isbn_digits(isbn)
+
+    palette = cfg["palette"]
+    fonts, font_dir = cw.register_fonts(cfg.get("fonts"))
+    styles = {n: cw.make_style(n, s, fonts, palette) for n, s in (cfg.get("styles") or {}).items()}
+
+    if out_path:
+        out = os.path.abspath(out_path)
+    else:
+        name = (cfg["output"].get("name") or "COVER").replace("FULL-WRAP", "") or "COVER"
+        out = os.path.join(bookpath(cfg["output"]["dir"]), f"{name.rstrip('-')}-hardcover-JACKET.pdf")
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+
+    front_src = bookpath(cw.require(cfg, "front.art"))
+    if not os.path.exists(front_src):
+        sys.exit(f"ERROR: front art not found: {front_src}")
+
+    c = rl_canvas.Canvas(out, pagesize=(page_w * inch, page_h * inch))
+    meta = cfg.get("metadata") or {}
+    c.setTitle((meta.get("title") or "") + " — dust jacket")
+    c.setAuthor(meta.get("author") or "")
+    if page_w > art_w or page_h > art_h:          # template margin outside the bleed box stays white
+        c.setFillColor(Color(1, 1, 1))
+        c.rect(0, 0, page_w * inch, page_h * inch, fill=1, stroke=0)
+    c.setFillColor(cw.color_of(palette["bg"], palette))
+    c.rect(ox * inch, oy * inch, art_w * inch, art_h * inch, fill=1, stroke=0)
+
+    # front art: front panel + its wrap, with the top/bottom bleed
+    fit, art_stats = cw.draw_cover_fit(c, front_src, x_front, oy, PW + WR, art_h)
+    cw._TMPS.append(fit)
+
+    # spine, read top-to-bottom
+    sp = cfg["spine"]
+    for text, size, face, col, ypos in (
+        (sp.get("title"), sp["title_size"], "bold", sp["title_color"], y0 + PH / 2 + float(sp["title_offset"])),
+        (sp.get("author"), sp["author_size"], "italic", sp["author_color"], y0 + SAFE + float(sp["author_offset"])),
+    ):
+        if text:
+            c.saveState()
+            c.translate((x_spine + SP / 2) * inch, ypos * inch)
+            c.rotate(-90)
+            c.setFillColor(cw.color_of(col, palette))
+            c.setFont(fonts[face], size)
+            c.drawCentredString(0, float(sp["baseline_nudge"]), text)
+            c.restoreState()
+
+    # back panel copy, clear of the barcode
+    bw = float(bc_cfg["width"]) if bc_cfg.get("enabled", True) else 0.0
+    bh = float(bc_cfg["height"]) if bc_cfg.get("enabled", True) else 0.0
+    flow(c, cfg["back"]["blocks"], styles, (x_back + SAFE) * inch, (y0 + SAFE + bh + 0.28) * inch,
+         (PW - 2 * SAFE) * inch, (PH - 2 * SAFE - bh - 0.28) * inch, "back.blocks")
+
+    # flaps
+    fpad = 0.32
+    flow(c, jk.get("front_flap"), styles, (x_fflap + fpad) * inch, (y0 + 0.6) * inch,
+         (FL - 2 * fpad) * inch, (PH - 1.35) * inch, "jacket.front_flap")
+    flow(c, jk.get("back_flap"), styles, (x_bflap + fpad) * inch, (y0 + 0.6) * inch,
+         (FL - 2 * fpad) * inch, (PH - 1.35) * inch, "jacket.back_flap")
+
+    # EAN-13 of the hardcover ISBN, bottom-right of the back panel
+    if bc_cfg.get("enabled", True):
+        bx, by = (x_spine - SAFE - bw) * inch, (y0 + SAFE) * inch
+        c.setFillColor(Color(1, 1, 1))
+        c.rect(bx, by, bw * inch, bh * inch, fill=1, stroke=0)
+        png = cw.render_ean13(isbn, os.path.dirname(out)) if isbn else None
+        if png:
+            px, py = float(bc_cfg["pad_x"]) * inch, float(bc_cfg["pad_y"]) * inch
+            c.drawImage(png, bx + px, by + py, bw * inch - 2 * px, bh * inch - 2 * py,
+                        preserveAspectRatio=True, anchor="c", mask=None)
+            os.remove(png)
+        else:
+            c.setFillColor(Color(0.45, 0.45, 0.45))
+            c.setFont(fonts["regular"], 7)
+            c.drawCentredString(bx + bw * inch / 2, by + bh * inch / 2 - 3,
+                                f"ISBN {isbn}" if isbn else "HARDCOVER ISBN — BARCODE HERE")
+
+    if estimate:   # unmistakable on screen, so a proof is never uploaded
+        c.saveState()
+        c.setFillColor(Color(0.85, 0.1, 0.1, alpha=0.9))
+        c.setFont(fonts["bold"], 11)
+        c.drawCentredString((x_back + PW / 2) * inch, (y0 + PH - 0.25) * inch,
+                            "PROOF GEOMETRY — replace with IngramSpark's jacket template numbers")
+        c.restoreState()
+
+    c.showPage()
+    c.save()
+    cw._cleanup_tmps()
+    print(f"wrote {out}")
+    print(f"  page     {page_w:.3f}\" x {page_h:.3f}\"   bleed box {art_w:.3f}\" x {art_h:.3f}\" at ({ox}, {oy})")
+    print(f"  panels   flap {FL} | wrap {WR} | back {PW} | spine {SP} | front {PW} | wrap {WR} | flap {FL}"
+          f"  (height {PH}, bleed {BL})" + ("   [ESTIMATE — proof only]" if estimate else ""))
+    ppi = art_stats["effective_ppi"]
+    print(f"  art ppi  {ppi} across the {PW + WR:.3f}\" front panel" + ("" if ppi >= 300 else
+          "  [UNDER 300 — will print soft; supply larger art]"))
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Build a hardcover dust jacket from delivery/cover.yaml.")
+    ap.add_argument("book")
+    ap.add_argument("--out")
+    ap.add_argument("--estimate", action="store_true", help="proof geometry from trim + pages (not for upload)")
+    a = ap.parse_args()
+    build(a.book, a.out, a.estimate)
+
+
+if __name__ == "__main__":
+    main()
