@@ -35,6 +35,10 @@ bash tools/new-series.sh emberfall "The Emberfall Cycle" emberfall-book-1 "A Cro
 bash tools/new-book.sh emberfall-book-2 "A Vault of Ash" --series emberfall --position 2
 ```
 
+(Books that only need to sit together, with no shared canon, are not a series: use
+`new-book.sh <slug> "<Title>" --in <folder>` instead. That gives you a plain folder of
+standalone books, with no bible and no `series:` block.)
+
 `--series` puts the book inside the series folder and fills in its `STATE.yaml`:
 
 ```yaml

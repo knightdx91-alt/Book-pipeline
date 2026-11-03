@@ -5,25 +5,33 @@
 #
 # Usage:
 #   bash tools/new-book.sh <slug> "<Book Title>" [--series <series-slug> [--position N]]
+#   bash tools/new-book.sh <slug> "<Book Title>" --in <folder>
 #
 # Examples:
 #   bash tools/new-book.sh the-glass-road "The Glass Road"
 #   bash tools/new-book.sh emberfall-book-2 "A Vault of Ash" --series emberfall --position 2
+#   bash tools/new-book.sh the-glass-road "The Glass Road" --in gifts
 #
 # With --series the book is created at books/<series-slug>/<slug>/ instead, and its
 # STATE.yaml gets a filled-in `series:` block (bible + previous book) so the pipeline
 # carries canon forward. See docs/SERIES.md.
 #
+# With --in the book is created at books/<folder>/<slug>/ as a STANDALONE book — no
+# series block, no shared bible. Use it to group books that belong together for a reason
+# other than shared canon (e.g. books written for one person). The folder is created with
+# a README.md if it does not exist yet; add the book to that README's table.
+#
 # Run from the repo root.
 # ============================================================================
 set -euo pipefail
 
-SLUG=""; TITLE=""; SERIES=""; POSITION=""
+SLUG=""; TITLE=""; SERIES=""; POSITION=""; GROUP=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --series)   SERIES="${2:-}"; shift 2 ;;
     --position) POSITION="${2:-}"; shift 2 ;;
-    -h|--help)  sed -n '2,18p' "${BASH_SOURCE[0]}"; exit 0 ;;
+    --in)       GROUP="${2:-}"; shift 2 ;;
+    -h|--help)  sed -n '2,26p' "${BASH_SOURCE[0]}"; exit 0 ;;
     *)
       if [[ -z "$SLUG" ]]; then SLUG="$1"
       elif [[ -z "$TITLE" ]]; then TITLE="$1"
@@ -33,7 +41,11 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [[ -z "$SLUG" || -z "$TITLE" ]]; then
-  echo 'usage: bash tools/new-book.sh <slug> "<Book Title>" [--series <series-slug> [--position N]]' >&2
+  echo 'usage: bash tools/new-book.sh <slug> "<Book Title>" [--series <series-slug> [--position N] | --in <folder>]' >&2
+  exit 1
+fi
+if [[ -n "$SERIES" && -n "$GROUP" ]]; then
+  echo "error: use --series OR --in, not both (a series folder already groups its books)." >&2
   exit 1
 fi
 
@@ -49,6 +61,15 @@ if [[ -n "$SERIES" ]]; then
     exit 1; }
   DEST="$SERIES_DIR/$SLUG"
   REL="books/$SERIES/$SLUG"
+elif [[ -n "$GROUP" ]]; then
+  case "$GROUP" in _template|_series-template|_assets|*/*|.*)
+    echo "error: --in takes a single folder name under books/ (got '$GROUP')." >&2; exit 1 ;; esac
+  GROUP_DIR="$ROOT/books/$GROUP"
+  if [[ -f "$GROUP_DIR/STATE.yaml" ]]; then
+    echo "error: books/$GROUP is itself a book, not a folder of books." >&2; exit 1
+  fi
+  DEST="$GROUP_DIR/$SLUG"
+  REL="books/$GROUP/$SLUG"
 else
   DEST="$ROOT/books/$SLUG"
   REL="books/$SLUG"
@@ -56,6 +77,21 @@ fi
 
 [[ -d "$TPL" ]] || { echo "error: template not found at $TPL" >&2; exit 1; }
 [[ -e "$DEST" ]] && { echo "error: $DEST already exists" >&2; exit 1; }
+
+# A new --in folder gets a README so the grouping explains itself.
+if [[ -n "$GROUP" && ! -f "$GROUP_DIR/README.md" ]]; then
+  mkdir -p "$GROUP_DIR"
+  cat > "$GROUP_DIR/README.md" <<EOF
+# books/$GROUP/
+
+A folder of standalone books kept together. Each book inside is a full book project using
+the shared root pipeline; none shares canon with another (that would make it a series —
+see docs/SERIES.md).
+
+| Folder | Title | Status |
+|---|---|---|
+EOF
+fi
 
 # Full working structure for a book project.
 mkdir -p "$DEST"/{research,manuscript/chapters,evaluations/continuity,feedback,delivery/editorial,delivery/production,voice-bank/samples,tools}
@@ -148,6 +184,10 @@ Part of "$SERIES_NAME" (position ${POSITION}). Read \`books/$SERIES/SERIES-BIBLE
 the architect runs, and run the carry-over checklist at the bottom of it (character bible,
 ENTITY_STATE, naming registry). Add this book to the series README table.
 EOF
+fi
+
+if [[ -n "$GROUP" ]] && ! grep -q "\`$SLUG/\`" "$GROUP_DIR/README.md"; then
+  printf '| `%s/` | %s | Scaffolded %s |\n' "$SLUG" "$TITLE" "$TODAY" >> "$GROUP_DIR/README.md"
 fi
 
 echo "Created $REL/ (\"$TITLE\"). Next: stage source material, fill STATE.yaml, run the architect."

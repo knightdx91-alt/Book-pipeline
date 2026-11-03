@@ -65,6 +65,14 @@ That creates `books/the-glass-road/` from the template: `STATE.yaml`, `CLAUDE.md
 copies of the three mechanical gates (`style_check.py`, `grammar_check.py`,
 `voice_wear_check.py`).
 
+To keep standalone books together in one folder (books written for one person, say) without
+making them a series, use `--in`. It creates `books/<folder>/` with a README the first time and
+adds each book to that README's table:
+
+```bash
+bash tools/new-book.sh the-glass-road "The Glass Road" --in gifts   # → books/gifts/the-glass-road/
+```
+
 For a series, create the series first — see [SERIES.md](SERIES.md):
 
 ```bash
