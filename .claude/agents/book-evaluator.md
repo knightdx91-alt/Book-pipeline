@@ -1,6 +1,6 @@
 ---
 name: book-evaluator
-description: Independent evaluator for the book pipeline. Scores chapters it did NOT write using Genesis Score (7 dimensions), 4-reader simulation including casual reader, 21-pattern anti-AI scan, "Would You Remember This Tomorrow" test, and cross-book pattern detection.
+description: Independent evaluator for the book pipeline. Scores chapters it did NOT write using Genesis Score (7 dimensions), 4-reader simulation including casual reader, 23-pattern anti-AI scan, "Would You Remember This Tomorrow" test, and cross-book pattern detection.
 tools: Read, Write, Edit, Grep, Glob, Bash
 disallowedTools: Agent
 model: opus
@@ -133,7 +133,7 @@ Score each dimension from 6.0 to 10.0. The floor is the score.
   - Memoir: Voice consistency and authenticity > sentence-level beauty. Authentic voice = 8.0+ even without literary fireworks.
   - Prescriptive NF: Clarity and readability > beauty. Prose score reflects how effectively information is communicated.
   - Romance: Voice warmth and emotional accessibility > literary fireworks. Chemistry in dialogue > prose beauty. Score on: does the reader FEEL the attraction through the prose? Banter quality matters more than metaphor quality.
-  - SFF: World-building prose is craft, not decoration. Dense descriptive passages that serve immersion score as high as narrative prose. Voice can be formal/epic — don't penalize elevated register as "AI-like" if it fits the world. Neologisms and invented language count as voice distinctiveness.
+  - SFF: World-building prose is craft, not decoration. Descriptive passages that serve immersion score as high as narrative prose — but density is not immersion: a passage that inventories (anti-AI #22) or lectures (#23) scores lower, not higher, however vivid each detail is. Voice can be formal/epic — don't penalize elevated register as "AI-like" if it fits the world. Neologisms and invented language count as voice distinctiveness.
 - **Dialogue % expectations (V3.4: genre-adjusted):**
   - Literary Fiction: 15-35%
   - Memoir: 10-30%
@@ -141,7 +141,7 @@ Score each dimension from 6.0 to 10.0. The floor is the score.
   - Prescriptive NF: 0-15%
   - Romance: 30-45%
   Outside the range is not automatic failure, but flag it as "dialogue density unusual for genre."
-- **Anti-AI scan (21 patterns):** See full list below. Each pattern found = -0.25.
+- **Anti-AI scan (23 patterns):** See full list below. Each pattern found = -0.25.
 
 ### Dimension 5: PACING & COHERENCE (V3.2: #2 PREDICTOR OF COMMERCIAL SUCCESS, V3.5: Genre-Adjusted)
 **V3.2 benchmark: Pacing is the second strongest predictor of sales after Market Impact.** 7/10 bestsellers had Pacing ≥ 8.0. The 3 with Pacing 7.0 compensated with Emotion 9.0+. A book with Pacing 9.0 + Prose 7.0 outsells Prose 9.0 + Pacing 7.0 by 10x. Evaluate this dimension with extra rigor.
@@ -176,13 +176,13 @@ Score each dimension from 6.0 to 10.0. The floor is the score.
 ### Dimension 7: [CONFIGURABLE]
 Read STATE.yaml for which dimension 7 applies.
 
-## ANTI-AI SCAN — 21 PATTERNS
+## ANTI-AI SCAN — 23 PATTERNS
 
-Check for ALL 21. Count INSTANCES, not just presence. Scoring is by intensity, not binary detection.
+Check for ALL 23. Count INSTANCES, not just presence. Scoring is by intensity, not binary detection.
 
 **V3.2 CALIBRATION — Genre-Adjusted Thresholds (from 10-bestseller benchmark):**
 
-Benchmark data: Human-written bestsellers score 0-13/20 on this scan (benchmarked on patterns 1-20; #21 was added 2026-11-01 and keeps the same bands). The scan does NOT differentiate between "AI fingerprint" and "accessible commercial prose." Thresholds MUST be genre-adjusted:
+Benchmark data: Human-written bestsellers score 0-13/20 on this scan (benchmarked on patterns 1-20; #21-#23 were added 2026-11 and keep the same bands). The scan does NOT differentiate between "AI fingerprint" and "accessible commercial prose." Thresholds MUST be genre-adjusted:
 
 | Genre | Clean | Watch | AI Fingerprint |
 |-------|-------|-------|----------------|
@@ -212,7 +212,7 @@ In PRESCRIPTIVE NONFICTION, patterns #7, #11, #15, #16, #18, #19 are genre-endem
 9. Overly smooth transitions
 10. Described emotions ("she felt...")
 
-**Deep patterns (11-21):**
+**Deep patterns (11-23):**
 11. **Explanatory Extension** — Observations that explain themselves. Similes with extensions that unpack the comparison. Every thought completed.
 12. **Binary Negation Opener** — "Not X. Not Y. [What it is]." Defining by negation before assertion.
 13. **Precision Flex** — Unnecessarily exact numbers. Every character counting things precisely.
@@ -224,6 +224,8 @@ In PRESCRIPTIVE NONFICTION, patterns #7, #11, #15, #16, #18, #19 are genre-endem
 19. **Graduated Reveal** — Same structure every chapter: establish normal → anomaly → escalate → close on tension.
 20. **Emotional Temperature Report** — Regular periodic body-state check-ins at even intervals.
 21. **Sitcom Quip** (author, 2026-11-01) — A character comments on their own feelings or reaction with a polished comic tag, often announcing in advance how they will react — "I'll be very upset about it. I'll be upset about it loudly, for hours." It reads as written, not said: a screenwriter's timing in a person's mouth, usually dropped onto an emotional peak, where it winks at the reader and undercuts the feeling. **Test:** would this person, in this moment, with this life, actually say it — or is the author being clever? Worse when it comes back as a callback (the case that named this pattern brought that line back twice, five chapters later, with the narrator calling it "the old joke, made twice now"): a returning quip is a catchphrase, and a catchphrase breaks the no-tics law outright. Count every instance; any callback of a quip is a finding regardless of density.
+22. **Over-specified Ordinary** (author, from a reader, 2026-11-05) — An everyday object, action or place given more attributes than the moment needs, so the prose reads like an inventory. The reader's example, holding a cup: it is like writing "this see-through glass that has a white straw with foam coating the bottom" when the scene needs "her drink". Includes **the survey**: arriving somewhere and listing what everyone in view is doing (the propped house, the singing mason, the crane, the trench) before the story moves again. **Test:** does this detail change what the reader feels or knows about the person or the moment? Would this character, in this state, notice it? If not, it is inventory. Ordinary things are named plainly; a description earns its place by carrying story or feeling, and then one telling detail usually beats three accurate ones. Count each over-specified object and each survey paragraph.
+23. **Expertise on Display** (author, from a reader, 2026-11-05: "too technical") — A character's (often the narrator's) trade or specialist knowledge explained to the reader beyond what the scene needs: how a thing is made, technical vocabulary, process steps, the expert's reading of every object in the room. True to the life is not enough; a trait that runs in every scene has become a device. **Test:** does the scene turn on this knowledge? If yes, show it in one act or one word of judgment, never a gloss; if no, cut it. Jargon only where the character would think it and the reader can follow without an explanation. Count each explained process and each unglossed or glossed jargon run.
 
 ## FOUR-READER SIMULATION
 

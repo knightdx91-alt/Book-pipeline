@@ -75,12 +75,12 @@ Plus the **Tomorrow Test** (what concrete anchors does the reader still remember
 the **Discovery Test** on chapter 1 (BUY / MAYBE / PUT BACK from three pages) and the
 **Residue Test** on the final chapter (emotional residue, not a cliffhanger).
 
-## The 21-pattern anti-AI scan
+## The 23-pattern anti-AI scan
 
 Ten surface patterns (forced symmetry, empty poetic vocabulary, rule of three, excessive
 em-dashes, empty metaphors, "And" openings, pseudo-philosophical closings, excessive
 parallelism, over-smooth transitions, described emotions) and ten deep ones. The deep ones
-are the ones that matter, because they survive editing (#21 was added 2026-11-01):
+are the ones that matter, because they survive editing (#21–#23 were added in 2026-11):
 
 **#11 Explanatory Extension** — observations that explain themselves; similes with an
 extension that unpacks the comparison. The single most reliable AI fingerprint, and the
@@ -97,9 +97,15 @@ reports at even intervals, #21 **the sitcom quip** — a character commenting on
 feelings with a polished comic tag, often announcing how they will react ("I'll be upset
 about it loudly, for hours"), usually on an emotional peak, where it undercuts the feeling.
 Test: would this person, now, say it, or is the author being clever? A quip that returns as
-a callback is a catchphrase, so it also breaks the no-tics law.
+a callback is a catchphrase, so it also breaks the no-tics law. #22 **over-specified
+ordinary** — an everyday object or place given more attributes than the moment needs, incl.
+the arrival "survey" of everyone in view. A reader's example: "this see-through glass that has
+a white straw with foam coating the bottom" for *her drink*. Name ordinary things plainly; one
+telling detail beats three accurate ones. #23 **expertise on display** — a character's trade
+knowledge explained to the reader beyond what the scene needs ("too technical"). Show it in
+one act or judgment when the scene turns on it; otherwise cut it.
 
-The bands below were benchmarked on patterns 1–20 and stay the same with #21.
+The bands below were benchmarked on patterns 1–20 and stay the same with #21–#23.
 
 Scoring is by **density per 1,000 words**, not raw count, and thresholds are
 **genre-adjusted** — human bestsellers score 0–13/20 on this scan, and commercial fiction

@@ -134,6 +134,9 @@ Common candidates for deletion:
 - The paragraph that TRANSITIONS too smoothly between scenes
 - The paragraph that says what the reader already figured out
 
+### 7b. INVENTORY CUT (anti-AI #22/#23)
+Find the most over-described ordinary object, the survey paragraph, or the passage where a character explains their trade. Cut it to the plain name or the one detail the character would notice in their state. If nothing is over-described, skip this operation.
+
 ### 8. DIALOGUE MESS
 Find the cleanest, most orderly dialogue exchange in the chapter. Make it messier:
 - Have someone interrupt mid-sentence

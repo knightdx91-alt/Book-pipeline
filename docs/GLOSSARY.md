@@ -115,6 +115,13 @@ channel isn't penalized for being weak in the others.
 polished comic tag ("I'll be upset about it loudly, for hours"), usually on an emotional peak.
 Written, not said. A quip that returns as a callback is a catchphrase, so it also breaks the no-tics law.
 
+**Over-specified ordinary** — anti-AI pattern #22: an everyday object or place described with
+more attributes than the moment needs (a reader's example: "this see-through glass that has a
+white straw with foam coating the bottom" for *her drink*), incl. the arrival survey.
+
+**Expertise on display** — anti-AI pattern #23: a character's trade knowledge explained to the
+reader beyond what the scene needs ("too technical").
+
 **Structural variety rule** — books must not all converge on ~20 chapters of ~5,000 words in
 three visible acts with quarter-mark turning points. Chapter count and length emerge from
 the beats; the book *total* is the only word gate.

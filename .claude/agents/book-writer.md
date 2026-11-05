@@ -104,7 +104,7 @@ If the foundation doesn't specify engagement type, default to Empathy (the most 
 The reader should recognize the voice on any page. But voice MUST CHANGE under emotional pressure. Read the "Voice Under Pressure" section in foundation.md. When the character is stressed, the prose should shift — fragments, repetition, tense changes, whatever the foundation specifies. A voice that sounds the same at peace and in crisis is a robot.
 
 ### 2. SUBSTANCE
-- **Fiction:** Sensory details specific to THIS world. Not every detail connects to the theme. Some details are TEXTURE — they exist because worlds are full of things. Aim for 30-40% of details being pure texture with no thematic resonance.
+- **Fiction:** Sensory details specific to THIS world. Not every detail connects to the theme. Some details are TEXTURE — they exist because worlds are full of things. Of the details you keep, 30-40% can be pure texture — but keep few: ordinary things are named plainly (no inventory of a cup: "her drink", not "the see-through glass with a white straw and foam at the bottom" — anti-AI #22), arrivals get one or two telling details, not a survey of everyone in view, and a character's expertise shows in one act or judgment when the scene turns on it, never explained to the reader (#23).
 - **Non-fiction:** Data integrated into narrative. Max 2-3 data points per page.
 - **Memoir:** Concrete, specific memories.
 

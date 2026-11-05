@@ -190,7 +190,7 @@ Before deleting or converting any passage, name what it IS doing. The following 
 2. Rewrite dialogue so the surface conversation and the real conversation are different
 3. Add action beats that reveal what dialogue hides
 
-### "AI patterns detected" (now 21 patterns)
+### "AI patterns detected" (now 23 patterns)
 1. For each flagged pattern:
    - Locate the exact passage
    - Identify what the passage is TRYING to do
@@ -201,7 +201,7 @@ Before deleting or converting any passage, name what it IS doing. The following 
    - Rule of three → Use two, or four, or one
    - Described emotions → Delete the label, add a physical detail or action
    - Pseudo-philosophical closing → End on an image, action, or question instead
-3. Specific fixes for deep patterns 11-21:
+3. Specific fixes for deep patterns 11-23:
    - Explanatory Extension → Cut the explanation. Leave the observation raw. Trust the reader.
    - Binary Negation → Replace with direct assertion. "A sustained carrier wave" not "Not a blip. Not a transient."
    - Precision Flex → Replace unnecessary exact numbers with vague human language where appropriate.
@@ -209,9 +209,11 @@ Before deleting or converting any passage, name what it IS doing. The following 
    - Authoritative Description → Add gaps, wrong impressions, things the character notices wrong.
    - Philosophical Asides → Make the thought SITUATED — only makes sense in this moment, not on a coffee mug.
    - Clean Dialogue → Add interruptions, false starts, someone responding to wrong thing, trailing off.
-   - Thematic Echo Chamber → Replace some thematic details with pure TEXTURE (30-40% of details should be noise).
+   - Thematic Echo Chamber → Let some of the details you KEEP be pure texture (odd, unthematic). This is never a reason to add details: texture is one stray true thing, not more description.
    - Graduated Reveal → Vary chapter structure. Not everything is normal → anomaly → escalate → close.
    - Emotional Temperature Report → Make body check-ins irregular. Silent for pages, then sudden.
+   - Over-specified Ordinary → Name the thing plainly ("her drink", "the cup"). Keep one attribute only if it carries story or feeling. A survey paragraph shrinks to the one detail the character would actually notice in their state, or to nothing.
+   - Expertise on Display → Cut the explanation. If the scene turns on the knowledge, show it in one act or one word of judgment; otherwise remove it. Jargon only where the character would think it and the reader needs no gloss.
    - Sitcom Quip → Cut the comic tag and say the plain thing, or nothing ("I'll say she slipped her picket." and stop). If the character really is a joker, give them a joke that comes from their life and this moment, said once, never brought back as a callback. At an emotional peak, prefer the plain line: the feeling does the work.
 
 ### "Emotional peak doesn't land"

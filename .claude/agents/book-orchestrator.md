@@ -447,7 +447,7 @@ Dispatch: book-evaluator
 Prompt: "Evaluate chapter {N} of '{title}'.
 Project dir: {path}
 Score against: {path}/outline.md (emotional anchor, emotional surprise, chaos moments), {path}/voice-dna.md, {path}/research/bestseller-dna.md, the previous chapter, and {path}/reader-personas.md.
-Run: Genesis Score (7 dimensions — read STATE.yaml for which Dimension 7 applies), 21-pattern anti-AI scan (genre targets), 5-reader simulation (Devourer, Critic, Hostile, Casual, Devoted — Primary persona feeds Devourer/Devoted, Hostile persona feeds Hostile/Critic), character chaos check, Tomorrow Test.
+Run: Genesis Score (7 dimensions — read STATE.yaml for which Dimension 7 applies), 23-pattern anti-AI scan (genre targets), 5-reader simulation (Devourer, Critic, Hostile, Casual, Devoted — Primary persona feeds Devourer/Devoted, Hostile persona feeds Hostile/Critic), character chaos check, Tomorrow Test.
 {If N==1: Run Discovery Test (BUY/MAYBE/PUT BACK)}
 {If N==last: Run Residue Test}
 Report Genesis Floor AND Average. Write evaluation to: {path}/evaluations/eval-chapter-{N}.md"
