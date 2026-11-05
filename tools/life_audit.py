@@ -84,7 +84,14 @@ def cards(text):
             if TIC.match(lab):
                 cur[2] = line.split(":", 1)[1].strip().strip("* ")
     return [c for c in out if any(LIFE.match(l) or TIC.match(l) or any(r.match(l) for r in FIELDS.values())
-                                  for l in c[1]) and not c[0].startswith("[") and not GROUP.search(c[0])]
+                                  for l in c[1]) and not c[0].startswith("[") and not is_group(c[0])]
+
+
+def is_group(head):
+    """A group note (per-chapter walk-ons, mention-only names), not one character's card. Judged on the NAME part
+    of the heading only, so a card like 'THEANO — the Pythia (glimpsed Ch.8 unnamed …)' is still a card."""
+    name = re.split(r"\s+[—–-]\s+|\s+\(", head)[0]
+    return bool(GROUP.search(name)) or bool(re.match(r"ch\.?\s*\d", name, re.I))
 
 
 def part_a(book, text=None):
