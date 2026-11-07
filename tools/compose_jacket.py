@@ -124,7 +124,10 @@ def build(book_dir, out_path=None, estimate=False):
         cw.isbn_digits(isbn)
 
     palette = cfg["palette"]
-    fonts, font_dir = cw.register_fonts(cfg.get("fonts"))
+    fcfg = dict(cfg.get("fonts") or {})
+    if fcfg.get("dir"):
+        fcfg["dir"] = bookpath(fcfg["dir"])          # a book-relative fonts dir (e.g. delivery/fonts)
+    fonts, font_dir = cw.register_fonts(fcfg)
     styles = {n: cw.make_style(n, s, fonts, palette) for n, s in (cfg.get("styles") or {}).items()}
 
     if out_path:
@@ -148,30 +151,37 @@ def build(book_dir, out_path=None, estimate=False):
     c.setFillColor(cw.color_of(palette["bg"], palette))
     c.rect(ox * inch, oy * inch, art_w * inch, art_h * inch, fill=1, stroke=0)
 
+    # optional background art behind everything except the front panel (back flap .. spine), and
+    # behind the front flap; cover-fitted, so it survives geometry changes
+    bg_cfg = cfg.get("background") or {}
+    if bg_cfg.get("art"):
+        bg_src = bookpath(bg_cfg["art"])
+        if not os.path.exists(bg_src):
+            sys.exit(f"ERROR: background.art not found: {bg_src}")
+        for bx0, bwid in ((ox, x_front - ox), (x_front + PW + WR, ox + art_w - (x_front + PW + WR))):
+            if bwid > 0:
+                bfit, _ = cw.draw_cover_fit(c, bg_src, bx0, oy, bwid, art_h)
+                cw._TMPS.append(bfit)
+
     # front art: front panel + its wrap, with the top/bottom bleed
     fit, art_stats = cw.draw_cover_fit(c, front_src, x_front, oy, PW + WR, art_h)
     cw._TMPS.append(fit)
 
-    # spine, read top-to-bottom
+    # spine, read top-to-bottom (shared with the paperback wrap: band, title runs, author)
     sp = cfg["spine"]
-    for text, size, face, col, ypos in (
-        (sp.get("title"), sp["title_size"], "bold", sp["title_color"], y0 + PH / 2 + float(sp["title_offset"])),
-        (sp.get("author"), sp["author_size"], "italic", sp["author_color"], y0 + SAFE + float(sp["author_offset"])),
-    ):
-        if text:
-            c.saveState()
-            c.translate((x_spine + SP / 2) * inch, ypos * inch)
-            c.rotate(-90)
-            c.setFillColor(cw.color_of(col, palette))
-            c.setFont(fonts[face], size)
-            c.drawCentredString(0, float(sp["baseline_nudge"]), text)
-            c.restoreState()
+    cw.draw_spine(c, sp, fonts, palette, x_spine, SP, oy, art_h,
+                  y0 + PH / 2 + float(sp["title_offset"]), y0 + SAFE + float(sp["author_offset"]))
 
     # back panel copy, clear of the barcode
     bw = float(bc_cfg["width"]) if bc_cfg.get("enabled", True) else 0.0
     bh = float(bc_cfg["height"]) if bc_cfg.get("enabled", True) else 0.0
-    flow(c, cfg["back"]["blocks"], styles, (x_back + SAFE) * inch, (y0 + SAFE + bh + 0.28) * inch,
-         (PW - 2 * SAFE) * inch, (PH - 2 * SAFE - bh - 0.28) * inch, "back.blocks")
+    back_flow = [cw.Paragraph(b.get("text", ""), styles[b["style"]]) for b in (cfg["back"].get("blocks") or [])]
+    if back_flow:
+        left_over = cw.place_copy(c, back_flow, cfg["back"], palette, (x_back + SAFE) * inch,
+                                  (y0 + SAFE + bh + 0.28) * inch, (PW - 2 * SAFE) * inch,
+                                  (y0 + PH - SAFE) * inch)
+        if left_over:
+            print(f"  WARNING: {len(left_over)} back.blocks block(s) did not fit", file=sys.stderr)
 
     # flaps
     fpad = 0.32

@@ -55,6 +55,17 @@ spine:
   author_size: 11
   # title_offset: 1.5           # inches above the vertical centre
   # author_offset: 0.55         # inches above the bottom safe line
+  # title_runs:                 # OPTIONAL: set the title in parts on one line, centred as a group,
+  #   - {text: "THE ASH", size: 22, font: regular, color: primary}      # e.g. to echo a two-size front title
+  #   - {text: "THAT FALLS AT NOON", size: 11.5, font: regular, color: secondary}
+  # run_gap: 9                  # points between runs
+  # title_font: bold            # face for the single-string title (default bold)
+  # author_font: italic         # face for the author (default italic)
+  # panel: {color: "#120F0D", opacity: 0.3}   # OPTIONAL translucent band over the spine
+
+# background: {art: delivery/cover/back-spine-art.jpg}   # OPTIONAL art behind the back panel + spine (and the
+#                               # jacket flaps); cover-fitted, so it survives a spine change. Default: palette bg.
+# fonts: {dir: delivery/fonts, regular: X.ttf, italic: X.ttf, bold: X.ttf, bolditalic: X.ttf}   # OPTIONAL book fonts
 
 # Named paragraph styles the back panel blocks refer to.
 # font: regular | italic | bold | bolditalic
@@ -65,6 +76,8 @@ styles:
 
 back:
   frame_gap: 0.28               # clearance above the barcode / author block
+  # valign: center              # OPTIONAL: centre the copy vertically (default top)
+  # panel: {color: "#0E0C0B", opacity: 0.38, pad: 0.2, radius: 0.04}   # OPTIONAL translucent box behind the copy
   blocks:                       # flowed top-down; <i> and &#8212; work here
     - {style: hook, text: "One line that makes someone turn the book over."}
     - {style: para, text: "The setup paragraph."}

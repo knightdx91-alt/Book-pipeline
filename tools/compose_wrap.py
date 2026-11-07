@@ -603,6 +603,75 @@ def init_config(book_dir, config_path=None):
     return out_cfg
 
 
+def draw_spine(c, sp, fonts, palette, x0, w, y0, h, title_y, author_y):
+    """Spine band (optional), title (one string, or title_runs set as a centred group) and author,
+    rotated to read top-to-bottom. Shared by the paperback wrap and the dust jacket. Inches in."""
+    nudge = float(sp["baseline_nudge"])
+    band = sp.get("panel") or {}
+    if band:
+        c.saveState()
+        c.setFillColor(color_of(band.get("color", "#000000"), palette))
+        c.setFillAlpha(float(band.get("opacity", 0.5)))
+        c.rect(x0 * inch, y0 * inch, w * inch, h * inch, fill=1, stroke=0)
+        c.restoreState()
+    cx = (x0 + w / 2) * inch
+    runs = sp.get("title_runs")
+    if runs:
+        c.saveState()
+        c.translate(cx, title_y * inch)
+        c.rotate(-90)
+        gap = float(sp.get("run_gap", 6))
+        widths = [pdfmetrics.stringWidth(r["text"], fonts[r.get("font", "regular")], float(r["size"]))
+                  for r in runs]
+        x = -(sum(widths) + gap * (len(runs) - 1)) / 2
+        for r, rw in zip(runs, widths):
+            c.setFillColor(color_of(r.get("color", sp["title_color"]), palette))
+            c.setFont(fonts[r.get("font", "regular")], float(r["size"]))
+            c.drawString(x, nudge, r["text"])
+            x += rw + gap
+        c.restoreState()
+    for text, size, face, col, ypos in (
+        (None if runs else sp.get("title"), sp["title_size"], sp.get("title_font", "bold"),
+         sp["title_color"], title_y),
+        (sp.get("author"), sp["author_size"], sp.get("author_font", "italic"), sp["author_color"],
+         author_y),
+    ):
+        if not text:
+            continue
+        c.saveState()
+        c.translate(cx, ypos * inch)
+        c.rotate(-90)
+        c.setFillColor(color_of(col, palette))
+        c.setFont(fonts[face], size)
+        c.drawCentredString(0, nudge, text)
+        c.restoreState()
+
+
+def place_copy(c, flow, back_cfg, palette, left, bottom, width, top):
+    """Typeset back-cover copy (Paragraphs) in the box (points), with the optional back.valign
+    'center' and back.panel {color, opacity, pad, radius} behind the copy. Returns what did not fit."""
+    used, prev_after = 0.0, 0.0
+    for para in flow:                              # height the copy will actually take
+        _, ph = para.wrap(width, top - bottom)
+        used += max(para.style.spaceBefore, prev_after) + ph if used else ph
+        prev_after = para.style.spaceAfter
+    if str(back_cfg.get("valign", "top")).lower() == "center" and used < top - bottom:
+        top = bottom + (top - bottom + used) / 2 + 2
+    pnl = back_cfg.get("panel") or {}
+    if pnl:
+        pad = float(pnl.get("pad", 0.18)) * inch
+        pb = max(bottom, top - used)
+        c.saveState()
+        c.setFillColor(color_of(pnl.get("color", "#000000"), palette))
+        c.setFillAlpha(float(pnl.get("opacity", 0.4)))
+        c.roundRect(left - pad, pb - pad, width + 2 * pad, top - pb + 2 * pad,
+                    float(pnl.get("radius", 0)) * inch, fill=1, stroke=0)
+        c.restoreState()
+    Frame(left, bottom, width, top - bottom, leftPadding=0, rightPadding=0, topPadding=0,
+          bottomPadding=0, showBoundary=0).addFromList(flow, c)
+    return flow
+
+
 def build(book_dir, config_path=None, out_path=None):
     book_dir = os.path.abspath(book_dir)
     cfg_path = config_path or os.path.join(book_dir, "delivery", "cover.yaml")
@@ -649,7 +718,10 @@ def build(book_dir, config_path=None, out_path=None):
         isbn_digits(isbn)
 
     palette = cfg["palette"]
-    fonts, font_dir = register_fonts(cfg.get("fonts"))
+    fcfg = dict(cfg.get("fonts") or {})
+    if fcfg.get("dir"):
+        fcfg["dir"] = bookpath(fcfg["dir"])          # a book-relative fonts dir (e.g. delivery/fonts)
+    fonts, font_dir = register_fonts(fcfg)
     styles = {n: make_style(n, s, fonts, palette)
               for n, s in (cfg.get("styles") or {}).items()}
 
@@ -692,6 +764,16 @@ def build(book_dir, config_path=None, out_path=None):
     spine_x0 = BLEED + TRIM_W
     front_x0 = BLEED + TRIM_W + spine
 
+    # 1b) optional BACKGROUND art behind the back panel + spine (left bleed included);
+    #     the image is cover-fitted, so it survives a spine-width change
+    bg_cfg = cfg.get("background") or {}
+    if bg_cfg.get("art"):
+        bg_src = bookpath(bg_cfg["art"])
+        if not os.path.exists(bg_src):
+            sys.exit(f"ERROR: background.art not found: {bg_src}")
+        bg_fit, _ = draw_cover_fit(c, bg_src, 0.0, 0.0, front_x0, full_h)
+        _TMPS.append(bg_fit)
+
     # 2) FRONT art -- front trim plus the right/top/bottom bleed
     fit, art_stats = draw_cover_fit(c, front_src, front_x0, 0.0,
                                     TRIM_W + BLEED, full_h)
@@ -699,23 +781,8 @@ def build(book_dir, config_path=None, out_path=None):
 
     # 3) SPINE, rotated -90 so it reads top-to-bottom on a shelved book
     sp = cfg["spine"]
-    spine_cx = (spine_x0 + spine / 2) * inch
-    nudge = float(sp["baseline_nudge"])
-    for text, size, face, col, ypos in (
-        (sp.get("title"), sp["title_size"], "bold", sp["title_color"],
-         full_h / 2 + float(sp["title_offset"])),
-        (sp.get("author"), sp["author_size"], "italic", sp["author_color"],
-         BLEED + SAFE + float(sp["author_offset"])),
-    ):
-        if not text:
-            continue
-        c.saveState()
-        c.translate(spine_cx, ypos * inch)
-        c.rotate(-90)
-        c.setFillColor(color_of(col, palette))
-        c.setFont(fonts[face], size)
-        c.drawCentredString(0, nudge, text)
-        c.restoreState()
+    draw_spine(c, sp, fonts, palette, spine_x0, spine, 0.0, full_h,
+               full_h / 2 + float(sp["title_offset"]), BLEED + SAFE + float(sp["author_offset"]))
 
     # 4) BACK panel copy
     back_left = (back_x0 + SAFE) * inch
@@ -738,10 +805,7 @@ def build(book_dir, config_path=None, out_path=None):
         frame_bottom = (BLEED + SAFE + max(barcode_h, author_h)
                         + float(cfg["back"]["frame_gap"])) * inch
         frame_top = (full_h - BLEED - SAFE) * inch
-        leftover = Frame(back_left, frame_bottom, back_width, frame_top - frame_bottom,
-                         leftPadding=0, rightPadding=0, topPadding=0,
-                         bottomPadding=0, showBoundary=0)
-        leftover.addFromList(flow, c)
+        place_copy(c, flow, cfg["back"], palette, back_left, frame_bottom, back_width, frame_top)
         if flow:
             print(f"  WARNING: {len(flow)} back-cover block(s) did not fit and were "
                   "dropped. Shorten the copy or reduce the type size.", file=sys.stderr)

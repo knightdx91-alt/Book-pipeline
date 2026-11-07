@@ -12,6 +12,7 @@ Everything needed to run this book pipeline on your own books.
 | **[SERIES.md](SERIES.md)** | Multi-book series: the series bible, canon carry-over, voice continuity, the checklist when starting book N+1. |
 | **[QUALITY-GATES.md](QUALITY-GATES.md)** | Every gate a chapter has to clear, the scoring system, the mechanical checkers, cross-model second opinions. |
 | **[PUBLISHING.md](PUBLISHING.md)** | Manuscript → EPUB + print PDFs → IngramSpark. The file specs and the rejections we already ate. |
+| **[CHAPTER-LOOP-ROUTINE.md](CHAPTER-LOOP-ROUTINE.md)** | The one scheduled routine that writes chapters for whichever book `loop-queue.yaml` names; how to create it on claude.ai (needed for a private repo) and the prompt to paste. |
 | **[WORKFLOW-AND-HOOKS.md](WORKFLOW-AND-HOOKS.md)** | The git workflow law, the hooks that enforce it, and how to turn it off in your fork. |
 | **[TROUBLESHOOTING.md](TROUBLESHOOTING.md)** | The failures you will actually hit, and what they mean. |
 | **[GLOSSARY.md](GLOSSARY.md)** | Genesis Score, CVI, Pattern #11, cover-the-name, the Amelia Lesson, and the rest of the vocabulary. |
