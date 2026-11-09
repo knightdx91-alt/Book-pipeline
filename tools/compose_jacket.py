@@ -48,16 +48,16 @@ import yaml  # noqa: E402
 from reportlab.lib.colors import Color  # noqa: E402
 from reportlab.lib.units import inch  # noqa: E402
 from reportlab.pdfgen import canvas as rl_canvas  # noqa: E402
-from reportlab.platypus import Frame, Paragraph  # noqa: E402
+from reportlab.platypus import Frame  # noqa: E402
 
 
-def flow(c, blocks, styles, x, y, w, h, where):
+def flow(c, blocks, styles, x, y, w, h, where, bookpath):
     items = []
     for i, blk in enumerate(blocks or []):
         st = blk.get("style")
         if st not in styles:
             sys.exit(f"ERROR: {where}[{i}] uses style '{st}', not defined under styles: {sorted(styles)}")
-        items.append(Paragraph(blk.get("text", ""), styles[st]))
+        items.append(cw.block_paragraph(blk, styles, bookpath))
     if not items:
         return
     Frame(x, y, w, h, leftPadding=0, rightPadding=0, topPadding=0, bottomPadding=0,
@@ -175,7 +175,7 @@ def build(book_dir, out_path=None, estimate=False):
     # back panel copy, clear of the barcode
     bw = float(bc_cfg["width"]) if bc_cfg.get("enabled", True) else 0.0
     bh = float(bc_cfg["height"]) if bc_cfg.get("enabled", True) else 0.0
-    back_flow = [cw.Paragraph(b.get("text", ""), styles[b["style"]]) for b in (cfg["back"].get("blocks") or [])]
+    back_flow = [cw.block_paragraph(b, styles, bookpath) for b in (cfg["back"].get("blocks") or [])]
     if back_flow:
         left_over = cw.place_copy(c, back_flow, cfg["back"], palette, (x_back + SAFE) * inch,
                                   (y0 + SAFE + bh + 0.28) * inch, (PW - 2 * SAFE) * inch,
@@ -186,9 +186,9 @@ def build(book_dir, out_path=None, estimate=False):
     # flaps
     fpad = 0.32
     flow(c, jk.get("front_flap"), styles, (x_fflap + fpad) * inch, (y0 + 0.6) * inch,
-         (FL - 2 * fpad) * inch, (PH - 1.35) * inch, "jacket.front_flap")
+         (FL - 2 * fpad) * inch, (PH - 1.35) * inch, "jacket.front_flap", bookpath)
     flow(c, jk.get("back_flap"), styles, (x_bflap + fpad) * inch, (y0 + 0.6) * inch,
-         (FL - 2 * fpad) * inch, (PH - 1.35) * inch, "jacket.back_flap")
+         (FL - 2 * fpad) * inch, (PH - 1.35) * inch, "jacket.back_flap", bookpath)
 
     # EAN-13 of the hardcover ISBN, bottom-right of the back panel
     if bc_cfg.get("enabled", True):

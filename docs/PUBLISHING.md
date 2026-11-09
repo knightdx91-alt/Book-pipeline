@@ -75,7 +75,7 @@ flat `palette.bg`. For a designed wrap: `background.art` (an image behind back +
 flaps, cover-fitted so a spine change never breaks it — build it from the front's own colours so the seam
 disappears), `back.panel` (a translucent box behind the copy) and `back.valign: center`, `spine.panel` (a
 band over the spine), `spine.title_runs` (the title in two sizes on one line, to echo a front title set in
-two sizes), `spine.title_font` / `author_font`, and a book `fonts:` set (`dir` is book-relative). The
+two sizes; each run may carry `tracking`, letter-spacing in points), `spine.title_font` / `author_font` (+ `title_tracking` / `author_tracking`), a book `fonts:` set (`dir` is book-relative; `fonts.extra: {display: X.ttf}` adds named faces, e.g. one that matches the title lettering on the front art), and image blocks on the back or the flaps (`{style: orn, image: delivery/cover/ornament.png, width: 2.4}`, e.g. the front's divider redrawn). A back that is flat colour beside a painted front looks unfinished: give it art from the same scene and light. The
 paperback wrap and the dust jacket share the same code (`draw_spine`, `place_copy`), so they always match.
 Books that set none of these build exactly as before.
 

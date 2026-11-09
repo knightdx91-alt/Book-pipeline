@@ -166,6 +166,14 @@ def register_fonts(cfg_fonts):
         pdfmetrics.registerFont(TTFont(name, os.path.join(d, fname)))
         names[face] = name
     pdfmetrics.registerFont(TTFont("Helvetica", os.path.join(d, files["regular"])))
+    # optional extra faces (fonts.extra: {display: X.ttf, caps: Y.ttf}) for the spine or a style,
+    # e.g. a display face that matches the title lettering on the front art
+    for face, fname in ((cfg_fonts or {}).get("extra") or {}).items():
+        fdir = cfg_fonts.get("dir") or d
+        if not os.path.exists(os.path.join(fdir, fname)):
+            sys.exit(f"ERROR: fonts.extra.{face}: {fname} not found in {fdir}")
+        pdfmetrics.registerFont(TTFont(f"Wrap-{face}", os.path.join(fdir, fname)))
+        names[face] = f"Wrap-{face}"
     return names, d
 
 
@@ -622,19 +630,19 @@ def draw_spine(c, sp, fonts, palette, x0, w, y0, h, title_y, author_y):
         c.rotate(-90)
         gap = float(sp.get("run_gap", 6))
         widths = [pdfmetrics.stringWidth(r["text"], fonts[r.get("font", "regular")], float(r["size"]))
-                  for r in runs]
+                  + float(r.get("tracking", 0)) * (len(r["text"]) - 1) for r in runs]
         x = -(sum(widths) + gap * (len(runs) - 1)) / 2
         for r, rw in zip(runs, widths):
             c.setFillColor(color_of(r.get("color", sp["title_color"]), palette))
             c.setFont(fonts[r.get("font", "regular")], float(r["size"]))
-            c.drawString(x, nudge, r["text"])
+            c.drawString(x, nudge, r["text"], charSpace=float(r.get("tracking", 0)))
             x += rw + gap
         c.restoreState()
-    for text, size, face, col, ypos in (
+    for text, size, face, col, ypos, track in (
         (None if runs else sp.get("title"), sp["title_size"], sp.get("title_font", "bold"),
-         sp["title_color"], title_y),
+         sp["title_color"], title_y, float(sp.get("title_tracking", 0))),
         (sp.get("author"), sp["author_size"], sp.get("author_font", "italic"), sp["author_color"],
-         author_y),
+         author_y, float(sp.get("author_tracking", 0))),
     ):
         if not text:
             continue
@@ -643,8 +651,25 @@ def draw_spine(c, sp, fonts, palette, x0, w, y0, h, title_y, author_y):
         c.rotate(-90)
         c.setFillColor(color_of(col, palette))
         c.setFont(fonts[face], size)
-        c.drawCentredString(0, nudge, text)
+        tw = pdfmetrics.stringWidth(text, fonts[face], size) + track * (len(text) - 1)
+        c.drawString(-tw / 2, nudge, text, charSpace=track)
         c.restoreState()
+
+
+def block_paragraph(blk, styles, bookpath):
+    """One back-cover (or flap) block as a Paragraph. A block may be text, or an image centred in
+    its style's line: {style: orn, image: delivery/cover/ornament.png, width: 2.2} (inches; the
+    height follows the image), e.g. an ornament redrawn from the front art."""
+    st = styles[blk["style"]]
+    if blk.get("image"):
+        src = bookpath(blk["image"])
+        if not os.path.exists(src):
+            sys.exit(f"ERROR: back block image not found: {src}")
+        with Image.open(src) as im:
+            iw, ih = im.size
+        w = float(blk.get("width", 2.0)) * inch
+        return Paragraph(f'<img src="{src}" width="{w:.2f}" height="{w * ih / iw:.2f}" valign="middle"/>', st)
+    return Paragraph(blk.get("text", ""), st)
 
 
 def place_copy(c, flow, back_cfg, palette, left, bottom, width, top):
@@ -800,7 +825,7 @@ def build(book_dir, config_path=None, out_path=None):
         if style_name not in styles:
             sys.exit(f"ERROR: back.blocks[{i}] uses style '{style_name}', which is "
                      f"not defined under styles: {sorted(styles)}")
-        flow.append(Paragraph(blk.get("text", ""), styles[style_name]))
+        flow.append(block_paragraph(blk, styles, bookpath))
     if flow:
         frame_bottom = (BLEED + SAFE + max(barcode_h, author_h)
                         + float(cfg["back"]["frame_gap"])) * inch
