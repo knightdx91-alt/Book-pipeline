@@ -31,8 +31,9 @@ Full walkthrough: **[docs/GETTING-STARTED.md](docs/GETTING-STARTED.md)**.
 
 `app/` is a web app that takes a finished manuscript in whatever format you have — Word,
 PDF, RTF, ODT, EPUB, Markdown, plain text, Pages — and gives back an IngramSpark upload
-set: a typeset print interior (grayscale, no ICC), a full cover wrap with spine and barcode
-(CMYK, no ICC), a validated EPUB, and a report of what to enter on IngramSpark.
+set: a typeset print interior (grayscale, or CMYK for colour; no ICC), a full cover wrap with
+spine and barcode — or a hardcover dust jacket — (CMYK, no ICC), a validated EPUB, and a report
+of what to enter on IngramSpark. Every IngramSpark trim size and paper is supported.
 
 ```bash
 pip install -r requirements.txt -r app/requirements.txt

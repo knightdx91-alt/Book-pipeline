@@ -20,13 +20,20 @@ from werkzeug.utils import secure_filename
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from press.cover import THEMES                                  # noqa: E402
 from press.ingest import SUPPORTED                              # noqa: E402
-from press.interior import TRIMS                                # noqa: E402
+from press import specs                                         # noqa: E402
 from press.job import Job, form_to_book, validate               # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.environ.get("PRESS_DATA", os.path.join(HERE, "jobs"))
 ART_TYPES = {".jpg", ".jpeg", ".png", ".tif", ".tiff", ".webp"}
 JOB_ID = re.compile(r"^[0-9a-f]{32}$")
+
+FORM_OPTS = {
+    "trims": [(k, specs.trim_label(k)) for k in specs.TRIM_ORDER],
+    "papers": [(k, specs.PAPERS[k][0]) for k in specs.PAPER_ORDER],
+    "bindings": list(specs.BINDINGS.items()),
+    "avail": specs.availability(),
+}
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 250 * 1024 * 1024
@@ -44,7 +51,7 @@ def job_or_404(job_id):
 
 @app.get("/")
 def index():
-    return render_template("index.html", trims=TRIMS, themes=THEMES,
+    return render_template("index.html", **FORM_OPTS, themes=THEMES,
                            accept=",".join(SUPPORTED), errors=[], form={})
 
 
@@ -65,7 +72,7 @@ def build():
     if tfile and tfile.filename and not tfile.filename.lower().endswith(".pdf"):
         errors.append("The IngramSpark cover template must be the PDF they emailed you.")
     if errors:
-        return render_template("index.html", trims=TRIMS, themes=THEMES,
+        return render_template("index.html", **FORM_OPTS, themes=THEMES,
                                accept=",".join(SUPPORTED), errors=errors, form=form), 400
 
     job_id = uuid.uuid4().hex
@@ -139,7 +146,7 @@ def job_download(job_id):
 
 @app.errorhandler(413)
 def too_big(_):
-    return render_template("index.html", trims=TRIMS, themes=THEMES, accept=",".join(SUPPORTED),
+    return render_template("index.html", **FORM_OPTS, themes=THEMES, accept=",".join(SUPPORTED),
                            errors=["That upload is over 250 MB. Compress the cover art and try again."],
                            form={}), 413
 

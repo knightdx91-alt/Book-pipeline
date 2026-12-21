@@ -15,13 +15,14 @@ import yaml
 from PIL import Image, ImageDraw, ImageFont, ImageStat
 
 from .interior import TRIMS, FONT_DIR
+from . import specs
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 TOOLS = os.path.join(ROOT, "tools")
 BLEED = 0.125
 PPI = 300
 
-PAPER_FACTOR = {"white50": 0.002252, "cream50": 0.0025}
+PAPER_FACTOR = {k: v[2] for k, v in specs.PAPERS.items()}   # inches per page (estimates but two)
 
 # Typographic cover themes: (background, title, secondary, accent)
 THEMES = {
@@ -34,8 +35,8 @@ THEMES = {
 }
 
 
-def spine_inches(pages, paper):
-    return pages * PAPER_FACTOR[paper]
+def spine_inches(pages, paper, binding="paperback"):
+    return specs.spine_estimate(pages, paper, binding)
 
 
 def _font(name, size):
@@ -162,12 +163,38 @@ def build_wrap(book, pages, front_png, jobdir, out_pdf, palette=None, template=N
     With an IngramSpark `template` (press.template.read), its measured spine replaces the
     paper-factor estimate, and with `template_barcode` the barcode box is sized to the
     template's and left clear for IngramSpark's own barcode to be copied in."""
-    tw, th = TRIMS[book.trim][:2]
     spine = template["spine"] if template else spine_inches(pages, book.paper)
+    cfg = _base_cfg(book, pages, front_png, spine, palette)
+    cfg["paper"] = {"factor": spine / pages}
+    if template_barcode and template and template.get("barcode"):
+        bx0, by0, bx1, by1 = template["barcode"]
+        cfg["barcode"] = {"enabled": True, "reserve_only": True,
+                          "width": round(bx1 - bx0, 4), "height": round(by1 - by0, 4)}
+    return _run_tool("compose_wrap.py", cfg, jobdir, out_pdf), spine
+
+
+def _run_tool(tool, cfg, jobdir, out_pdf, *extra):
+    cfg_path = os.path.join(jobdir, "cover.yaml")
+    with open(cfg_path, "w", encoding="utf-8") as fh:
+        yaml.safe_dump(cfg, fh, sort_keys=False, allow_unicode=True)
+    r = subprocess.run([sys.executable, os.path.join(TOOLS, tool), jobdir,
+                        "--config", cfg_path, "--out", out_pdf, *extra],
+                       capture_output=True, text=True, timeout=300)
+    if r.returncode != 0:
+        raise RuntimeError(f"{tool} failed: " + (r.stderr or r.stdout).strip()[-800:])
+    return (r.stdout + r.stderr).strip()
+
+
+def _paras(text):
+    return [p.strip() for p in re.split(r"\n\s*\n", (text or "").strip()) if p.strip()]
+
+
+def _base_cfg(book, pages, front_png, spine, palette):
+    tw, th = TRIMS[book.trim][:2]
     sp_pt = spine * 72
     pal = palette or dict(zip(("bg", "primary", "secondary", "accent"),
                               THEMES.get(book.cover_theme, THEMES["midnight"])))
-    blurb = [p.strip() for p in re.split(r"\n\s*\n", book.blurb.strip()) if p.strip()]
+    blurb = _paras(book.blurb)
     blocks = []
     for i, p in enumerate(blurb):
         style = "hook" if i == 0 and len(p) < 220 and len(blurb) > 1 else "para"
@@ -191,7 +218,6 @@ def build_wrap(book, pages, front_png, jobdir, out_pdf, palette=None, template=N
 
     cfg = {
         "pages": pages,
-        "paper": {"factor": spine / pages} if template else {"stock": book.paper},
         "isbn": book.print_isbn or None,
         "barcode": {"enabled": bool(book.print_isbn), "width": 1.9, "height": 1.1},
         "metadata": {"title": book.title, "author": book.author},
@@ -210,21 +236,69 @@ def build_wrap(book, pages, front_png, jobdir, out_pdf, palette=None, template=N
         },
         "back": {"frame_gap": 0.28, "blocks": blocks},
     }
+    if book.bio.strip():
+        cfg["author_block"] = {"name": book.author, "bio": _cover_markup(book.bio.strip()[:400])}
+    return cfg
+
+
+def build_jacket(book, pages, front_png, jobdir, out_pdf, palette=None, template=None,
+                 template_barcode=False):
+    """A hardcover dust jacket through the pipeline's tools/compose_jacket.py.
+    → (log, spine, geometry dict).
+
+    Without an IngramSpark jacket template the geometry is compose_jacket's estimate and
+    the PDF is stamped PROOF GEOMETRY — never an upload file. With one, every panel comes
+    from the template and the PDF is made at the template's document size, the art where
+    the template's blue box is (as IngramSpark's File Creation Guide asks)."""
+    spine = template["spine"] if template else spine_inches(pages, book.paper, "jacket")
+    cfg = _base_cfg(book, pages, front_png, spine, palette)
+    tw, th = TRIMS[book.trim][:2]
+    cfg["paper"] = {"factor": specs.PAPERS[book.paper][2]}
+    cfg.pop("author_block", None)                 # the author's bio goes on the back flap
+    flap_text = book.front_flap.strip() or book.blurb.strip()
+    if book.front_flap.strip():
+        back_blocks = cfg["back"]["blocks"]        # flap copy given separately: blurb stays on the back
+    else:                                         # the blurb moved to the flap: a quiet back panel
+        back_blocks = [{"style": "hook", "text": _cover_markup(book.title)},
+                       {"style": "byline", "text": _cover_markup(book.author)}]
+    cfg["back"]["blocks"] = back_blocks
+    if not book.front_flap.strip():
+        cfg["back"]["valign"] = "center"
+    cfg["styles"]["byline"] = {"font": "italic", "size": 11, "leading": 15, "color": "secondary",
+                               "align": "center"}
+    cfg["styles"]["fpara"] = {"font": "regular", "size": 9.5, "leading": 13.5, "color": "secondary",
+                              "align": "left", "space_after": 8}
+    cfg["styles"]["fhead"] = {"font": "bold", "size": 8, "leading": 12, "color": "accent",
+                              "align": "left", "space_after": 6}
+    front_flap = [{"style": "fpara", "text": _cover_markup(p)} for p in _paras(flap_text)]
+    back_flap = []
+    if book.bio.strip():
+        back_flap = [{"style": "fhead", "text": "ABOUT THE AUTHOR"}] + \
+                    [{"style": "fpara", "text": _cover_markup(p)} for p in _paras(book.bio)]
+    jk = {"isbn": book.print_isbn or None, "front_flap": front_flap, "back_flap": back_flap}
+    extra = []
+    if template:
+        g = template["jacket"]
+        jk.update(panel_width=g["panel_width"], panel_height=g["panel_height"], spine=g["spine"],
+                  flap=g["flap"], wrap=g["wrap"], bleed=g["bleed"],
+                  page={"width": template["page_w"], "height": template["page_h"],
+                        "art_x": template["art_box"][0],
+                        "art_y": round(template["page_h"] - template["art_box"][3], 4)})
+    else:
+        extra = ["--estimate"]
+    cfg["jacket"] = jk
+    cfg["barcode"] = dict(cfg["barcode"], enabled=bool(book.print_isbn) or bool(template_barcode))
     if template_barcode and template and template.get("barcode"):
         bx0, by0, bx1, by1 = template["barcode"]
         cfg["barcode"] = {"enabled": True, "reserve_only": True,
                           "width": round(bx1 - bx0, 4), "height": round(by1 - by0, 4)}
-    if book.bio.strip():
-        cfg["author_block"] = {"name": book.author, "bio": _cover_markup(book.bio.strip()[:400])}
-    cfg_path = os.path.join(jobdir, "cover.yaml")
-    with open(cfg_path, "w", encoding="utf-8") as fh:
-        yaml.safe_dump(cfg, fh, sort_keys=False, allow_unicode=True)
-    r = subprocess.run([sys.executable, os.path.join(TOOLS, "compose_wrap.py"), jobdir,
-                        "--config", cfg_path, "--out", out_pdf],
-                       capture_output=True, text=True, timeout=300)
-    if r.returncode != 0:
-        raise RuntimeError("cover wrap failed: " + (r.stderr or r.stdout).strip()[-800:])
-    return (r.stdout + r.stderr).strip(), spine
+    log = _run_tool("compose_jacket.py", cfg, jobdir, out_pdf, *extra)
+    geo = {}
+    m = re.search(r"panels\s+flap ([\d.]+) \| wrap ([\d.]+) \| back ([\d.]+) \| spine ([\d.]+).*?height ([\d.]+), bleed ([\d.]+)", log)
+    if m:
+        geo = dict(zip(("flap", "wrap", "panel_width", "spine", "panel_height", "bleed"), map(float, m.groups())))
+        spine = geo["spine"]
+    return log, spine, geo
 
 
 def _cover_markup(text):

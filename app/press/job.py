@@ -16,6 +16,7 @@ Every step reuses the pipeline's own tools where one exists — tools/compose_wr
 (the wrap), tools/make_noicc.sh (the profile-free colour conversion IngramSpark asks
 for) and tools/check_upload_pdf.py (the preflight) — so a fix there is a fix here.
 """
+import importlib.util
 import json
 import os
 import re
@@ -29,6 +30,7 @@ import zipfile
 from dataclasses import asdict
 
 from . import cover as coverlib
+from . import specs
 from . import template as tpl
 from .epub import build_epub
 from .ingest import ingest
@@ -43,10 +45,18 @@ STEPS = ["Reading manuscript", "Typesetting interior", "Converting interior for 
 
 TEMPLATE_HOWTO = (
     "Get it from your IngramSpark account (Help → Cover Template Generator, or My Tools), "
-    "entering: ISBN {isbn}; Paperback, Perfect Bound; trim {trim}; Black & White interior on "
-    "{paper} paper; page count {pages}; file type PDF; your email. It arrives by email (allow up "
-    "to two hours). Upload that PDF on this job's page and the cover is rebuilt to its exact "
-    "spine and checked against it.")
+    "entering: ISBN {isbn}; {binding}; trim {trim}; interior {paper}; page count {pages}; "
+    "file type PDF; your email. It arrives by email (allow up to two hours). Upload that PDF on "
+    "this job's page and the cover is rebuilt to its exact {what} and checked against it.")
+
+
+def howto(book, pages):
+    tw, th = specs.trim_size(book.trim)
+    return TEMPLATE_HOWTO.format(
+        isbn=book.print_isbn or ("your hardcover ISBN" if book.binding == "jacket" else "your print ISBN"),
+        binding=("Hardcover, Cloth with Dust Jacket" if book.binding == "jacket" else "Paperback, Perfect Bound"),
+        trim=f"{tw:g} x {th:g} in", paper=specs.PAPERS[book.paper][0], pages=pages,
+        what="panels, flaps and spine" if book.binding == "jacket" else "spine")
 
 
 def isbn13_ok(s):
@@ -151,10 +161,11 @@ class Job:
         pages = info["pages"]
         self._log(f"Interior: {pages} pages at {book.trim}, gutter {info['gutter']}\".")
 
-        # 3 — grayscale, no ICC (the interior IngramSpark accepts)
+        # 3 — no ICC: grayscale for a black & white interior, CMYK for a colour one
         self._set(step=2)
-        interior = os.path.join(self.out, f"{name}-interior-GRAY-noicc.pdf")
-        self._sh(["bash", os.path.join(TOOLS, "make_noicc.sh"), "gray", proof, interior])
+        color = specs.is_color(book.paper)
+        interior = os.path.join(self.out, f"{name}-interior-{'CMYK' if color else 'GRAY'}-noicc.pdf")
+        self._sh(["bash", os.path.join(TOOLS, "make_noicc.sh"), "cmyk" if color else "gray", proof, interior])
         files["interior"] = interior
 
         # 4 — cover
@@ -176,9 +187,15 @@ class Job:
             t_checks = tpl.check(t, book, pages)
             use_t = all(ok for ok, _ in t_checks)
         t_barcode = bool(use_t and template_barcode and t["barcode"])
-        wrap_log, spine = coverlib.build_wrap(book, pages, front, self.work, wrap_rgb, palette,
-                                              template=t if use_t else None,
-                                              template_barcode=t_barcode)
+        jacket = book.binding == "jacket"
+        if jacket:
+            wrap_log, spine, geo = coverlib.build_jacket(book, pages, front, self.work, wrap_rgb, palette,
+                                                         template=t if use_t else None,
+                                                         template_barcode=t_barcode)
+        else:
+            wrap_log, spine = coverlib.build_wrap(book, pages, front, self.work, wrap_rgb, palette,
+                                                  template=t if use_t else None,
+                                                  template_barcode=t_barcode)
         if t_barcode:
             placed = os.path.join(self.work, "cover-wrap-barcode.pdf")
             tpl.overlay_barcode(wrap_rgb, t, {"safe": 0.375}, placed)
@@ -187,13 +204,13 @@ class Job:
         if use_t:
             align = os.path.join(self.out, f"{name}-cover-on-template.png")
             tpl.alignment_proof(wrap_rgb, t, align)
-            self._log(f"Cover: built to your IngramSpark template — spine {spine:.3f}\".")
+            self._log(f"{'Jacket' if jacket else 'Cover'}: built to your IngramSpark template — spine {spine:.3f}\".")
         else:
-            self._log(f"Cover: {art_note}, spine {spine:.3f}\".")
+            self._log(f"{'Jacket (proof geometry)' if jacket else 'Cover'}: {art_note}, spine {spine:.3f}\".")
 
         # 5 — CMYK, no ICC
         self._set(step=4)
-        wrap = os.path.join(self.out, f"{name}-cover-CMYK-noicc.pdf")
+        wrap = os.path.join(self.out, f"{name}-{'jacket' if jacket else 'cover'}-CMYK-noicc.pdf")
         self._sh(["bash", os.path.join(TOOLS, "make_noicc.sh"), "cmyk", wrap_rgb, wrap])
         files["cover"] = wrap
         preview = os.path.join(self.out, f"{name}-cover-preview.png")
@@ -207,18 +224,32 @@ class Job:
 
         # 7 — preflight
         self._set(step=6)
-        for kind, path in (("interior", interior), ("cover", wrap)):
+        for kind, label, path in (("color-interior" if color else "interior", "Interior", interior),
+                                  ("cover", "Jacket" if jacket else "Cover", wrap)):
             ok, out = self._preflight(kind, path)
-            checks.append((f"{kind.title()} preflight (no ICC profile, correct colour space, fonts embedded)", ok, out))
+            checks.append((f"{label} preflight (no ICC profile, {'CMYK' if kind != 'interior' else 'grayscale'}, "
+                           "fonts embedded)", ok, out))
         ok, out = self._fonts_embedded(interior)
         checks.append(("Interior fonts all embedded", ok, out))
         checks.append(("Even page count", pages % 2 == 0, f"{pages} pages"))
+        lo, hi = specs.page_range(book.paper, book.binding, book.trim)
+        checks.append((f"Page count within IngramSpark's {lo}–{hi} for this paper and binding",
+                       lo <= pages <= hi, f"{pages} pages"))
+        # the geometry is only known for 50 lb paperbacks; everything else waits for the template
+        geometry_ok = use_t or specs.verified(book.paper, book.binding)
+        if not geometry_ok:
+            checks.append((("Jacket panels and spine" if jacket else "Spine width") +
+                           " taken from IngramSpark's cover template", False,
+                           "IngramSpark publishes no spine figure for this "
+                           + ("binding" if jacket else "paper") + " — the "
+                           + ("jacket is stamped PROOF GEOMETRY" if jacket else "spine is an estimate")
+                           + " until the template is uploaded"))
         for ok, msg in t_checks:
             checks.append(("Cover template — " + msg, ok, msg))
         if t_barcode:
             checks.append(("Barcode: IngramSpark's own, copied from your template", True, ""))
         elif book.print_isbn:
-            placeholder = "placeholder box" in wrap_log
+            placeholder = "placeholder box" in wrap_log or importlib.util.find_spec("barcode") is None
             checks.append(("Scannable EAN-13 barcode on the back cover", not placeholder,
                            "python-barcode is not installed on this server: the cover has a "
                            "placeholder box, not a barcode" if placeholder else "drawn from the print ISBN"))
@@ -238,13 +269,19 @@ class Job:
         with zipfile.ZipFile(bundle, "w", zipfile.ZIP_DEFLATED) as z:
             for f in sorted(os.listdir(self.out)):
                 z.write(os.path.join(self.out, f), f"{name}/{f}")
-        self._set(state="done" if all(ok for _, ok, _ in checks) else "done_with_problems",
+        failing = [n for n, ok, _ in checks if not ok]
+        state = ("done" if not failing else
+                 "needs_template" if not geometry_ok and len(failing) == 1 else "done_with_problems")
+        self._set(state=state,
                   step=len(STEPS), finished=time.time(), pages=pages,
                   spine=round(spine, 4), bundle=os.path.basename(bundle),
                   files={k: os.path.basename(v) for k, v in files.items()},
                   preview=os.path.basename(preview) if os.path.exists(preview) else None,
                   checks=[{"name": n, "ok": o, "detail": d[-600:]} for n, o, d in checks],
                   trim=book.trim, paper=book.paper, isbn=book.print_isbn, template=t_status,
+                  binding=book.binding, binding_label=specs.BINDINGS[book.binding],
+                  paper_label=specs.PAPERS[book.paper][0], trim_label=specs.trim_label(book.trim),
+                  howto=howto(book, pages),
                   notes=ms.notes, words=ms.words, sections=len(ms.sections),
                   toc=[s.toc_label for s in ms.sections])
 
@@ -284,20 +321,23 @@ class Job:
         return r.valid, "\n".join(msgs[:20]) or "valid"
 
     def _report(self, book, ms, info, spine, art_note, wrap_log, checks, files, t_status=None):
-        tw, th = TRIMS[book.trim][:2]
-        paper = {"white50": "White, 50 lb", "cream50": "Cream (Groundwood), 50 lb"}[book.paper]
+        jacket = book.binding == "jacket"
+        cover_word = "Jacket" if jacket else "Cover"
         L = [f"# {book.title} — upload report", "",
              "## What to enter on IngramSpark", "",
-             f"- **Trim size:** {tw}\" × {th}\"",
-             f"- **Interior:** Black & White, {paper}",
-             f"- **Binding / finish:** Paperback, perfect bound (choose matte or gloss)",
+             f"- **Trim size:** {specs.trim_label(book.trim)}",
+             f"- **Interior:** {specs.PAPERS[book.paper][0]}",
+             ("- **Binding:** Hardcover — Cloth (Digital Cloth, blue or gray) with Dust Jacket; "
+              "choose the jacket finish (matte or gloss)" if jacket else
+              "- **Binding / finish:** Paperback, perfect bound (choose matte or gloss)"),
              f"- **Page count:** {info['pages']}  ← must match exactly, or the spine will be wrong",
-             f"- **Print ISBN:** {book.print_isbn or 'NOT SET — IngramSpark needs one before upload'}",
+             f"- **{'Hardcover' if jacket else 'Print'} ISBN:** {book.print_isbn or 'NOT SET — IngramSpark needs one before upload'}"
+             + (" (a hardcover needs its own ISBN, not the paperback's)" if jacket else ""),
              f"- **Ebook ISBN:** {book.ebook_isbn or 'not set (optional for the EPUB on IngramSpark)'}", "",
              "## Files", "",
              f"| Upload as | File |", "|---|---|",
              f"| Interior | `{os.path.basename(files['interior'])}` |",
-             f"| Cover | `{os.path.basename(files['cover'])}` |",
+             f"| {cover_word} | `{os.path.basename(files['cover'])}` |",
              f"| Ebook | `{os.path.basename(files['epub'])}` |", "",
              "The `-interior-proof.pdf` is for reading on screen. Do **not** upload it — it still "
              "carries RGB colour, which IngramSpark flags.", "",
@@ -315,8 +355,12 @@ class Job:
               f"- Front: {art_note}",
               (f"- Spine: {spine:.3f}\" — measured from your IngramSpark template"
                if t_status and t_status["used"] else
-               f"- Spine: {spine:.3f}\" ({info['pages']} pp × {coverlib.PAPER_FACTOR[book.paper]}\"/page, "
-               f"{book.paper}) — an estimate until checked against IngramSpark's template")
+               f"- Spine: {spine:.3f}\" ({info['pages']} pp × {coverlib.PAPER_FACTOR[book.paper]}\"/page"
+               + (" + 0.07\" boards" if jacket else "") + ") — "
+               + ("a measured figure, but still to be checked against IngramSpark's template"
+                  if specs.verified(book.paper, book.binding) else
+                  "an ESTIMATE: IngramSpark publishes no figure for this "
+                  + ("binding" if jacket else "paper") + ", so the template is required"))
               + ("" if spine >= 0.25 else " — too thin for spine text (under 1/4\"), so the spine is left plain"),
               "- Barcode: " + ("IngramSpark's own, copied from your template"
                                if t_status and t_status["barcode"] == "template" else
@@ -326,9 +370,9 @@ class Job:
                       + (", with IngramSpark's own barcode from the template" if t_status["barcode"] == "template" else "")
                       + ". See `-cover-on-template.png` for the alignment check."]
                      if t_status and t_status["used"] else
-                     ["**Not yet checked against IngramSpark's cover template.** " + TEMPLATE_HOWTO.format(
-                         isbn=book.print_isbn or "your print ISBN", trim=f"{tw} x {th} in",
-                         paper="Creme" if book.paper == "cream50" else "White", pages=info["pages"])]) + [
+                     ["**Not yet checked against IngramSpark's cover template.** "
+                      + ("The jacket is stamped PROOF GEOMETRY and must not be uploaded until it is. "
+                         if jacket else "") + howto(book, info["pages"])]) + [
               "", "<details><summary>Cover build log</summary>", "", "```", wrap_log, "```", "</details>", ""]
         return "\n".join(L)
 
@@ -339,7 +383,8 @@ def form_to_book(form):
         title=g("title"), author=g("author"), subtitle=g("subtitle"), publisher=g("publisher"),
         year=int(g("year", "2026") or 2026), print_isbn=g("print_isbn"), ebook_isbn=g("ebook_isbn"),
         dedication=g("dedication"), blurb=g("blurb"), bio=g("bio"),
-        trim=g("trim", "6x9"), paper=g("paper", "cream50"),
+        trim=g("trim", "6x9"), paper=g("paper", "cream50"), binding=g("binding", "paperback"),
+        front_flap=g("front_flap"),
         recto_chapters=form.get("recto_chapters") in ("on", "1", "true", True),
         toc=form.get("toc") in ("on", "1", "true", True),
         fiction=form.get("nonfiction") not in ("on", "1", "true", True),
@@ -352,10 +397,7 @@ def validate(book):
         errs.append("Title is required.")
     if not book.author:
         errs.append("Author name is required.")
-    if book.trim not in TRIMS:
-        errs.append("Unknown trim size.")
-    if book.paper not in coverlib.PAPER_FACTOR:
-        errs.append("Unknown paper.")
+    errs += specs.validate(book.trim, book.binding, book.paper)
     for k in ("print_isbn", "ebook_isbn"):
         v = getattr(book, k)
         if v and not isbn13_ok(v):

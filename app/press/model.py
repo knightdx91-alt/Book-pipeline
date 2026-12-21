@@ -55,8 +55,10 @@ class BookInfo:
     dedication: str = ""
     blurb: str = ""            # back cover copy, paragraphs separated by blank lines
     bio: str = ""
-    trim: str = "6x9"          # key into interior.TRIMS
-    paper: str = "cream50"     # white50 | cream50
+    trim: str = "6x9"          # key into interior.TRIMS (every IngramSpark trim: press.specs)
+    paper: str = "cream50"     # key into specs.PAPERS: cream50 white50 gw38 white70 color50 color70 premium70
+    binding: str = "paperback" # paperback | jacket (hardcover, cloth case + dust jacket)
+    front_flap: str = ""       # jacket only: front-flap copy (defaults to the back cover copy)
     recto_chapters: bool = False
     toc: bool = False
     fiction: bool = True

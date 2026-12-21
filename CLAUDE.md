@@ -75,9 +75,10 @@ the web environment).
 ## Press — the upload web app (`app/`)
 
 `python3 app/server.py` serves a form: upload a manuscript in any common format, fill in title /
-author / ISBNs / trim / paper / back copy / optional front art, and get back the grayscale no-ICC
-interior, the CMYK no-ICC cover wrap, an epubcheck-valid EPUB and a report. It reuses
-`tools/compose_wrap.py`, `tools/make_noicc.sh` and `tools/check_upload_pdf.py`.
+author / ISBNs / binding (paperback or jacketed hardcover) / any IngramSpark trim and paper / back
+copy / optional front art, and get back the no-ICC interior (grayscale, or CMYK for colour), the CMYK
+no-ICC cover wrap or dust jacket, an epubcheck-valid EPUB and a report. It reuses
+`tools/compose_wrap.py`, `tools/compose_jacket.py`, `tools/make_noicc.sh` and `tools/check_upload_pdf.py`.
 `python3 app/tests/smoke_test.py` must pass after any change to `app/` or those tools.
 Details: [app/README.md](app/README.md).
 

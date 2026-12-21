@@ -7,6 +7,7 @@ the one-off books/sygl-book/delivery/cover/build_jacket.py.
     python3 tools/compose_jacket.py books/<slug>              # build from delivery/cover.yaml
     python3 tools/compose_jacket.py books/<slug> --estimate   # PROOF geometry before the template exists
     python3 tools/compose_jacket.py books/<slug> --out /tmp/jacket-proof.pdf
+    python3 tools/compose_jacket.py books/<slug> --config other.yaml
 
 Layout, left to right (all inside one bleed box):
     back flap | wrap | back panel | spine | front panel | wrap | front flap
@@ -66,9 +67,9 @@ def flow(c, blocks, styles, x, y, w, h, where, bookpath):
         print(f"  WARNING: {len(items)} block(s) in {where} did not fit and were dropped.", file=sys.stderr)
 
 
-def build(book_dir, out_path=None, estimate=False):
+def build(book_dir, out_path=None, estimate=False, config_path=None):
     book_dir = os.path.abspath(book_dir)
-    cfg_path = os.path.join(book_dir, "delivery", "cover.yaml")
+    cfg_path = config_path or os.path.join(book_dir, "delivery", "cover.yaml")
     if not os.path.exists(cfg_path):
         sys.exit(f"ERROR: no cover config at {cfg_path} (start from books/_template/delivery/cover.yaml)")
     cfg = cw.deep_merge(cw.DEFAULTS, yaml.safe_load(open(cfg_path, encoding="utf-8")) or {})
@@ -117,7 +118,7 @@ def build(book_dir, out_path=None, estimate=False):
 
     isbn = jk.get("isbn") or (None if estimate else None)
     bc_cfg = cfg["barcode"]
-    if bc_cfg.get("enabled", True) and not isbn and not estimate:
+    if bc_cfg.get("enabled", True) and not isbn and not estimate and not bc_cfg.get("reserve_only"):
         sys.exit("ERROR: jacket.isbn (the HARDCOVER ISBN) is required for the barcode, "
                  "or set barcode.enabled: false")
     if isbn:
@@ -195,8 +196,12 @@ def build(book_dir, out_path=None, estimate=False):
         bx, by = (x_spine - SAFE - bw) * inch, (y0 + SAFE) * inch
         c.setFillColor(Color(1, 1, 1))
         c.rect(bx, by, bw * inch, bh * inch, fill=1, stroke=0)
-        png = cw.render_ean13(isbn, os.path.dirname(out)) if isbn else None
-        if png:
+        # barcode.reserve_only: a clear white box for a barcode placed afterwards (IngramSpark's own,
+        # copied from its jacket template) -- the same switch as compose_wrap.py
+        png = cw.render_ean13(isbn, os.path.dirname(out)) if isbn and not bc_cfg.get("reserve_only") else None
+        if bc_cfg.get("reserve_only"):
+            print(f"  barcode  box reserved ({bw}x{bh}\"), no bars drawn")
+        elif png:
             px, py = float(bc_cfg["pad_x"]) * inch, float(bc_cfg["pad_y"]) * inch
             c.drawImage(png, bx + px, by + py, bw * inch - 2 * px, bh * inch - 2 * py,
                         preserveAspectRatio=True, anchor="c", mask=None)
@@ -232,9 +237,10 @@ def main():
     ap = argparse.ArgumentParser(description="Build a hardcover dust jacket from delivery/cover.yaml.")
     ap.add_argument("book")
     ap.add_argument("--out")
+    ap.add_argument("--config", help="cover config (default: <book>/delivery/cover.yaml)")
     ap.add_argument("--estimate", action="store_true", help="proof geometry from trim + pages (not for upload)")
     a = ap.parse_args()
-    build(a.book, a.out, a.estimate)
+    build(a.book, a.out, a.estimate, a.config)
 
 
 if __name__ == "__main__":

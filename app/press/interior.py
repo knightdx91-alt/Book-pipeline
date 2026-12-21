@@ -28,16 +28,25 @@ from reportlab.platypus import (BaseDocTemplate, PageTemplate, Frame, Paragraph,
                                 PageBreak, Flowable, Table, TableStyle, KeepTogether)
 
 from .model import P, SCENE, CENTER
+from . import specs
 
 FONT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts")
 
-# IngramSpark's common trade-paperback trims. (width, height, body size, leading)
-TRIMS = {
-    "5x8":     (5.0, 8.0, 11.0, 14.6),
-    "5.25x8":  (5.25, 8.0, 11.0, 14.8),
-    "5.5x8.5": (5.5, 8.5, 11.25, 15.2),
-    "6x9":     (6.0, 9.0, 11.5, 15.6),
-}
+
+
+def _body_size(w):
+    """Body type for a page width: small for pocket sizes, a touch larger on big pages."""
+    for limit, size, lead in ((4.5, 10.0, 13.4), (5.0, 10.5, 14.0), (5.5, 11.0, 14.7),
+                              (6.0, 11.25, 15.2), (7.0, 11.5, 15.6)):
+        if w < limit:
+            return size, lead
+    return 12.0, 16.4
+
+
+# Every IngramSpark trim (press.specs). (width, height, body size, leading)
+TRIMS = {k: (*specs.trim_size(k), *_body_size(specs.trim_size(k)[0])) for k in specs.TRIM_ORDER}
+
+MAX_MEASURE = 5.0   # inches of text line; beyond ~70 characters a line reads poorly
 
 
 def gutter_for(pages):
@@ -91,7 +100,13 @@ class Doc(BaseDocTemplate):
         self.book, self.marks = book, []
         w, h = trim[0] * inch, trim[1] * inch
         self.trim_w, self.trim_h = w, h
-        self.m_out, self.m_top, self.m_bot = 0.6 * inch, 0.75 * inch, 0.75 * inch
+        # IngramSpark's minimum margin is 0.5" on every side
+        m_out = 0.5 if trim[0] < 5 else 0.6
+        extra = trim[0] - gutter - m_out - MAX_MEASURE
+        if extra > 0:                       # big pages: keep a readable line, centre the block
+            m_out += extra / 2
+            gutter += extra / 2
+        self.m_out, self.m_top, self.m_bot = m_out * inch, 0.75 * inch, 0.75 * inch
         g = gutter * inch
         super().__init__(path, pagesize=(w, h), title=book.title, author=book.author,
                          creator="Press", **kw)
@@ -297,7 +312,9 @@ def build_interior(ms, book, out_path):
     """→ dict(pages, gutter, trim, path)."""
     register_fonts()
     trim = TRIMS[book.trim]
-    words_per_page = {"5x8": 250, "5.25x8": 265, "5.5x8.5": 290, "6x9": 330}[book.trim]
+    w, h, size = trim[:3]
+    words_per_page = max(120, int(330 * (min(w - 1.45, MAX_MEASURE) * (h - 1.5)) / (4.55 * 7.5)
+                                  * (11.5 / size) ** 2))
     gutter = gutter_for(ms.words // words_per_page + 12)
 
     # pass 1: where does everything land with no blanks?

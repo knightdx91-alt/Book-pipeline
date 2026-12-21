@@ -40,7 +40,7 @@
         <label>Subtitle <input name="subtitle" value="{{ form.subtitle }}" placeholder="optional"></label>
         <label>Author name <input name="author" required value="{{ form.author }}" placeholder="as it should appear on the cover"></label>
         <label>Publisher / imprint <input name="publisher" value="{{ form.publisher }}" placeholder="optional"></label>
-        <label>Print ISBN <input name="print_isbn" value="{{ form.print_isbn }}" placeholder="978-…  (for the barcode)" inputmode="numeric"></label>
+        <label><span id="isbn-label">Print ISBN</span> <input name="print_isbn" value="{{ form.print_isbn }}" placeholder="978-…  (for the barcode)" inputmode="numeric"></label>
         <label>Ebook ISBN <input name="ebook_isbn" value="{{ form.ebook_isbn }}" placeholder="optional, must differ from print" inputmode="numeric"></label>
         <label>Copyright year <input name="year" value="{{ form.year or 2026 }}" inputmode="numeric"></label>
         <label>Dedication <input name="dedication" value="{{ form.dedication }}" placeholder="optional"></label>
@@ -50,20 +50,30 @@
     <section class="card">
       <h2><span class="n">3</span> Print format</h2>
       <div class="grid">
-        <label>Trim size
-          <select name="trim">
-            {% for k, t in trims.items() %}
-            <option value="{{ k }}" {% if (form.trim or '6x9') == k %}selected{% endif %}>{{ t[0] }}″ × {{ t[1] }}″{% if k == '6x9' %} (most common){% endif %}</option>
+        <label>Binding
+          <select name="binding" id="binding">
+            {% for k, label in bindings %}
+            <option value="{{ k }}" {% if (form.binding or 'paperback') == k %}selected{% endif %}>{{ label }}</option>
             {% endfor %}
           </select>
         </label>
-        <label>Paper
-          <select name="paper">
-            <option value="cream50" {% if form.paper != 'white50' %}selected{% endif %}>Cream 50 lb (fiction)</option>
-            <option value="white50" {% if form.paper == 'white50' %}selected{% endif %}>White 50 lb (non-fiction)</option>
+        <label>Trim size
+          <select name="trim" id="trim">
+            {% for k, label in trims %}
+            <option value="{{ k }}" {% if (form.trim or '6x9') == k %}selected{% endif %}>{{ label }}{% if k == '6x9' %} — most common{% endif %}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Interior &amp; paper
+          <select name="paper" id="paper">
+            {% for k, label in papers %}
+            <option value="{{ k }}" {% if (form.paper or 'cream50') == k %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
           </select>
         </label>
       </div>
+      <p class="hint" id="fmt-hint">Only the sizes and papers IngramSpark prints in the chosen binding can be picked. Creme 50 lb is the usual choice for fiction, White 50 lb for non-fiction; colour papers make a CMYK interior.</p>
+      <p class="hint warn-hint" id="fmt-est" hidden>IngramSpark publishes no spine figure for this <span id="fmt-what">paper</span>, so the cover is a proof until you upload their cover template — you’ll get step-by-step instructions after the build.</p>
       <div class="checks">
         <label class="check"><input type="checkbox" name="recto_chapters" {% if form.recto_chapters %}checked{% endif %}> Start every chapter on a right-hand page <span class="hint">(adds blank pages)</span></label>
         <label class="check"><input type="checkbox" name="toc" {% if form.toc %}checked{% endif %}> Include a table of contents</label>
@@ -76,7 +86,7 @@
       <label class="drop small">
         <input type="file" name="art" accept=".jpg,.jpeg,.png,.tif,.tiff,.webp" id="art">
         <span class="drop-main" id="art-name">Front cover art (optional)</span>
-        <span class="hint">At least 1838 × 2775 px for a 6×9 at 300 ppi. Keep the title away from the edges. The back and spine are built for you and colour-matched to it.</span>
+        <span class="hint">At least 1838 × 2775 px for a 6×9 at 300 ppi (larger for bigger trims). Keep the title away from the edges. The back and spine are built for you and colour-matched to it.</span>
       </label>
       <label class="drop small" style="margin-top:12px">
         <input type="file" name="template" accept=".pdf" id="tpl">
@@ -96,6 +106,9 @@
       <label class="full">Back cover copy
         <textarea name="blurb" rows="6" placeholder="Your hook line first.&#10;&#10;Then a paragraph or two. Separate paragraphs with a blank line. *Asterisks* for italics.">{{ form.blurb }}</textarea>
       </label>
+      <label class="full" id="flap-field">Front flap copy <span class="hint">(dust jacket — optional: leave empty and the back cover copy goes on the flap)</span>
+        <textarea name="front_flap" rows="5" placeholder="The jacket’s inside front flap: the longer description.">{{ form.front_flap }}</textarea>
+      </label>
       <label class="full">About the author
         <textarea name="bio" rows="3" placeholder="optional — goes on the back cover and the last page">{{ form.bio }}</textarea>
       </label>
@@ -109,6 +122,22 @@
 </main>
 
 <script>
+const AVAIL = {{ avail | tojson }};
+function syncFormat() {
+  const b = document.getElementById("binding").value, trim = document.getElementById("trim"), paper = document.getElementById("paper");
+  for (const o of trim.options) o.disabled = !(AVAIL[o.value] && AVAIL[o.value][b]);
+  if (trim.selectedOptions[0].disabled) trim.value = (AVAIL["6x9"][b] ? "6x9" : [...trim.options].find(o => !o.disabled).value);
+  const ok = AVAIL[trim.value][b] || [];
+  for (const o of paper.options) o.disabled = !ok.includes(o.value);
+  if (paper.selectedOptions[0].disabled) paper.value = ok.includes("cream50") ? "cream50" : ok.includes("white50") ? "white50" : ok[0];
+  const jacket = b === "jacket", known = !jacket && ["cream50", "white50"].includes(paper.value);
+  document.getElementById("fmt-est").hidden = known;
+  document.getElementById("fmt-what").textContent = jacket ? "binding" : "paper";
+  document.getElementById("flap-field").hidden = !jacket;
+  document.getElementById("isbn-label").textContent = jacket ? "Hardcover ISBN" : "Print ISBN";
+}
+["binding", "trim", "paper"].forEach(id => document.getElementById(id).addEventListener("change", syncFormat));
+syncFormat();
 for (const [inp, out] of [["ms", "ms-name"], ["art", "art-name"], ["tpl", "tpl-name"]]) {
   const i = document.getElementById(inp), o = document.getElementById(out);
   i.addEventListener("change", () => { if (i.files[0]) { o.textContent = i.files[0].name; o.parentElement.classList.add("has"); } });

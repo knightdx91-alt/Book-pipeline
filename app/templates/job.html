@@ -52,12 +52,12 @@
           <label class="check"><input type="radio" name="template_barcode" value="template" checked> Use IngramSpark’s barcode from the template <span class="hint">(recommended — made for your ISBN)</span></label>
           <label class="check"><input type="radio" name="template_barcode" value="mine"> Generate one from my ISBN <span class="hint">(no price code)</span></label>
         </fieldset>
-        <button type="submit">Rebuild the cover to this template</button>
+        <button type="submit">Rebuild to this template</button>
       </form>
     </section>
 
     <section class="card tpl done" id="tpl-done" hidden>
-      <h2>✓ Cover matches your IngramSpark template</h2>
+      <h2>✓ Built to your IngramSpark template</h2>
       <p id="tpl-summary"></p>
       <figure><img id="tpl-proof" alt="Your cover with IngramSpark's template laid over it"><figcaption class="hint">Your cover with the template laid over it. Background must reach every outer edge (blue); title, text and barcode must sit inside the pink.</figcaption></figure>
       <details><summary>Upload a different template</summary>
@@ -73,7 +73,7 @@
     <section class="card">
       <h2>Enter these on IngramSpark</h2>
       <dl class="specs" id="specs"></dl>
-      <p class="hint" id="spine-hint">The spine above is an estimate from the paper stock until you check it against IngramSpark’s template (step 2).</p>
+      <p class="hint" id="spine-hint">The spine above is an estimate until you check it against IngramSpark’s template (step 2).</p>
     </section>
 
     <section class="card">
@@ -101,37 +101,41 @@ const el = (tag, text, cls) => { const e = document.createElement(tag); if (text
 function render(st) {
   const steps = $("steps"); steps.innerHTML = "";
   (st.steps || []).forEach((s, i) => {
-    const state = st.state === "failed" && i === st.step ? "bad" : i < st.step || st.state.startsWith("done") ? "ok" : i === st.step && st.state === "running" ? "now" : "";
+    const state = st.state === "failed" && i === st.step ? "bad" : i < st.step || st.state.startsWith("done") || st.state === "needs_template" ? "ok" : i === st.step && st.state === "running" ? "now" : "";
     steps.append(el("li", s, state));
   });
   if (st.state === "failed") { $("err").hidden = false; $("err").textContent = "Stopped: " + st.error; return true; }
-  if (!st.state.startsWith("done")) return false;
+  const finished = st.state.startsWith("done") || st.state === "needs_template";
+  if (!finished) return false;
 
   $("progress").hidden = true; $("result").hidden = false;
-  const ok = st.state === "done";
+  const ok = st.state === "done", needs = st.state === "needs_template";
   const matched = st.template && st.template.used;
-  $("verdict").textContent = !ok ? "Built, but a check failed — see below before uploading."
-    : matched ? "Upload-ready. Every check passed, and the cover is built to your IngramSpark template."
+  const cw = st.binding === "jacket" ? "jacket" : "cover";
+  $("verdict").textContent = needs ? "Interior and ebook are ready. The " + cw + " is a proof until you add IngramSpark’s cover template (below) — for this " + (st.binding === "jacket" ? "binding" : "paper") + " the exact spine can only come from them."
+    : !ok ? "Built, but a check failed — see below before uploading."
+    : matched ? "Upload-ready. Every check passed, and the " + cw + " is built to your IngramSpark template."
     : "Files built and every check passed. One step left: check the cover against IngramSpark’s template (below).";
   $("verdict").className = "verdict " + (ok ? "good" : "warn");
+  $("tpl-todo").classList.toggle("urgent", needs);
   $("zip").href = base + "/download";
   if (st.preview) $("preview").src = base + "/file/" + st.preview;
   const files = $("files"); files.innerHTML = "";
-  for (const [label, key] of [["Interior (upload)", "interior"], ["Cover (upload)", "cover"], ["Ebook (upload)", "epub"]]) {
+  for (const [label, key] of [["Interior (upload)", "interior"], [st.binding === "jacket" ? (matched ? "Dust jacket (upload)" : "Dust jacket (PROOF — not for upload)") : "Cover (upload)", "cover"], ["Ebook (upload)", "epub"]]) {
     const li = el("li"); li.append(el("span", label + " ", "lbl"));
     const a = el("a", st.files[key]); a.href = base + "/file/" + st.files[key]; li.append(a); files.append(li);
   }
   const specs = $("specs"); specs.innerHTML = "";
-  for (const [k, v] of [["Page count", st.pages + " (must match exactly)"], ["Trim", st.trim.replace("x", "″ × ") + "″"],
+  for (const [k, v] of [["Page count", st.pages + " (must match exactly)"], ["Binding", st.binding_label], ["Trim", st.trim_label], ["Interior", st.paper_label],
                         ["Spine width", st.spine.toFixed(3) + "″"], ["Words", st.words.toLocaleString()]]) {
     specs.append(el("dt", k)); specs.append(el("dd", v));
   }
   // the template step
   $("tpl-todo").hidden = matched; $("tpl-done").hidden = !matched; $("spine-hint").hidden = matched;
-  const paper = st.paper === "white50" ? "White" : "Creme";
   const tv = $("tpl-values"); tv.innerHTML = "";
-  for (const [k, v] of [["ISBN", st.isbn || "your print ISBN"], ["Binding", "Paperback — Perfect Bound"],
-                        ["Trim size", st.trim.replace("x", " × ") + " in"], ["Interior", "Black & White, " + paper + " paper"],
+  for (const [k, v] of [["ISBN", st.isbn || (st.binding === "jacket" ? "your hardcover ISBN" : "your print ISBN")],
+                        ["Binding", st.binding === "jacket" ? "Hardcover — Cloth with Dust Jacket (Jacketed)" : "Paperback — Perfect Bound"],
+                        ["Trim size", st.trim.replace("x", " × ") + " in"], ["Interior", st.paper_label],
                         ["Page count", String(st.pages)], ["File type", "PDF"]]) {
     tv.append(el("dt", k)); tv.append(el("dd", v));
   }

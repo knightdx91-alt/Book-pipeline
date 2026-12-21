@@ -3,6 +3,7 @@
 
   python3 tools/check_upload_pdf.py interior <file.pdf> [...]
   python3 tools/check_upload_pdf.py cover    <file.pdf> [...]
+  python3 tools/check_upload_pdf.py color-interior <file.pdf> [...]   # Standard/Premium Color
   python3 tools/check_upload_pdf.py any      <file.pdf> [...]   # just report
 
 Exit 0 if every file passes, 1 otherwise.
@@ -46,13 +47,15 @@ OPS = ((rb"[\d.]\s+g[\s\n]", "DeviceGray"),
        (rb"[\d.]\s+rg[\s\n]", "DeviceRGB"))
 
 # what each upload slot must be, per INGRAMSPARK-UPLOAD-GUIDE Part C
-WANT = {"interior": "DeviceGray", "cover": "DeviceCMYK"}
+WANT = {"interior": "DeviceGray", "cover": "DeviceCMYK", "color-interior": "DeviceCMYK"}
 
 # Colour spaces that are positively WRONG in each slot, as opposed to merely absent.
 # DeviceGray inside a CMYK cover is fine — grey is a legal CMYK ink mix and Ghostscript
 # emits it for black text — so only RGB convicts a cover.
 BANNED = {"interior": ("DeviceRGB", "CalRGB", "Lab", "DeviceCMYK"),
-          "cover": ("DeviceRGB", "CalRGB", "Lab")}
+          "cover": ("DeviceRGB", "CalRGB", "Lab"),
+          # Standard / Premium Color interiors upload as CMYK (IngramSpark File Creation Guide)
+          "color-interior": ("DeviceRGB", "CalRGB", "Lab")}
 
 
 def inspect(path):
@@ -120,7 +123,7 @@ def check(kind, path):
 
 
 def main(argv):
-    if len(argv) < 3 or argv[1] not in ("interior", "cover", "any"):
+    if len(argv) < 3 or argv[1] not in ("interior", "cover", "color-interior", "any"):
         print(__doc__.strip().split("\n\n")[1])
         return 2
     kind = argv[1]

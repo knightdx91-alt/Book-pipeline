@@ -92,3 +92,6 @@ button:disabled { opacity: .6; cursor: wait; }
 .tpl figure { margin: 12px 0; } .tpl figure img { width: 100%; border-radius: 4px; }
 details summary { cursor: pointer; color: var(--accent); margin-top: 8px; }
 details .tpl-form { margin-top: 10px; }
+.warn-hint { color: var(--warn); }
+.card.tpl.urgent { border-color: var(--warn); box-shadow: 0 0 0 2px color-mix(in srgb, var(--warn) 25%, transparent); }
+select option:disabled { color: #b5b0a8; }

@@ -11,7 +11,11 @@ one dimension a reprint cannot fix.
 > It also reads **IngramSpark's cover template PDF**. It tells the author exactly what to enter in
 > the generator, then rebuilds the wrap to the template's measured spine and checks trim, page
 > count, ISBN and paper against it. `tools/compose_wrap.py` has `barcode.reserve_only` for this:
-> it keeps the barcode box clear for IngramSpark's own barcode.
+> it keeps the barcode box clear for IngramSpark's own barcode. Press covers every IngramSpark trim,
+> every paper (B&W and colour — colour interiors upload as CMYK no-ICC, preflighted with
+> `check_upload_pdf.py color-interior`) and the **jacketed hardcover** through `tools/compose_jacket.py`
+> (which now takes `--config` and `barcode.reserve_only` too). Spines it cannot know — any paper but
+> the two 50 lb, any hardcover — stay proofs until IngramSpark's template is uploaded.
 
 ## What IngramSpark actually wants
 
