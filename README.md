@@ -27,6 +27,20 @@ Run the book-orchestrator on books/the-glass-road
 
 Full walkthrough: **[docs/GETTING-STARTED.md](docs/GETTING-STARTED.md)**.
 
+## Already have a manuscript? Press
+
+`app/` is a web app that takes a finished manuscript in whatever format you have — Word,
+PDF, RTF, ODT, EPUB, Markdown, plain text, Pages — and gives back an IngramSpark upload
+set: a typeset print interior (grayscale, no ICC), a full cover wrap with spine and barcode
+(CMYK, no ICC), a validated EPUB, and a report of what to enter on IngramSpark.
+
+```bash
+pip install -r requirements.txt -r app/requirements.txt
+python3 app/server.py          # http://127.0.0.1:8080
+```
+
+See [app/README.md](app/README.md).
+
 ## Documentation
 
 | Doc | For |

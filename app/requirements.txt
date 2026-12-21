@@ -1,0 +1,7 @@
+# Press — the upload-to-IngramSpark web app. On top of the pipeline's ../requirements.txt.
+#   pip install -r requirements.txt -r app/requirements.txt
+flask>=3.0
+epubcheck>=5.1          # the W3C EPUB validator (bundled jar; needs Java). Optional: skipped if absent.
+#
+# System tools (not pip): pandoc, ghostscript, poppler-utils (pdftotext/pdffonts/pdftoppm),
+# libreoffice (only for .doc/.pages/.wpd/.rtf input), java (only for epubcheck).

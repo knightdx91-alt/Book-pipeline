@@ -100,6 +100,9 @@ def wc(text: str) -> int:
     return len(WORD_RE.findall(text))
 
 
+DATELINE_RE = re.compile(r"^[*_][^*_\n]{1,40}[*_]$")
+
+
 def opening_signature(first_para: str):
     s = sentences(first_para)
     first = s[0] if s else first_para
@@ -155,7 +158,10 @@ def analyse(path: Path):
     med = statistics.median(slens)
     short = sum(1 for n in slens if n <= 6) / len(slens)
     longp = sum(1 for n in slens if n >= 35) / len(slens)
-    first_para = paras[0] if paras else ""
+    # A lone italic dateline ("*October 1994*", "*September 2025*") is a heading, not the opening move:
+    # skip it, or every dated chapter reads as a short-punch opening.
+    opening = [p for p in paras if not DATELINE_RE.match(p.strip())]
+    first_para = opening[0] if opening else (paras[0] if paras else "")
     last_para = paras[-1] if paras else ""
     return {
         "file": path.name,

@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ st.title or 'Your book' }} — Press</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header class="top slim">
+  <div class="wrap"><a class="brand" href="{{ url_for('index') }}">Press</a></div>
+</header>
+<main class="wrap" id="app">
+  <h1 class="book-title">{{ st.title or 'Your book' }}</h1>
+
+  <section class="card" id="progress">
+    <ol class="steps" id="steps"></ol>
+    <p class="err" id="err" hidden></p>
+  </section>
+
+  <div id="result" hidden>
+    <section class="card result-top">
+      <img id="preview" alt="Cover wrap preview">
+      <div>
+        <p class="verdict" id="verdict"></p>
+        <a class="button" id="zip">Download everything (.zip)</a>
+        <ul class="files" id="files"></ul>
+        <p class="hint">The <em>-proof.pdf</em> is for reading on screen. Upload the <em>GRAY-noicc</em> interior and <em>CMYK-noicc</em> cover — those are the files IngramSpark’s preflight accepts.</p>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Enter these on IngramSpark</h2>
+      <dl class="specs" id="specs"></dl>
+      <p class="hint">Before approving the proof, download IngramSpark’s cover template for your ISBN, trim, paper and page count, and check its spine width matches the one above.</p>
+    </section>
+
+    <section class="card">
+      <h2>Checks</h2>
+      <ul class="checklist" id="checks"></ul>
+    </section>
+
+    <section class="card two">
+      <div>
+        <h2>How your manuscript was read</h2>
+        <ul id="notes"></ul>
+      </div>
+      <div>
+        <h2>Contents as detected</h2>
+        <ol id="toc" class="toc"></ol>
+      </div>
+    </section>
+  </div>
+</main>
+<script>
+const base = "{{ url_for('job_page', job_id=job_id) }}";
+const $ = id => document.getElementById(id);
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+
+function render(st) {
+  const steps = $("steps"); steps.innerHTML = "";
+  (st.steps || []).forEach((s, i) => {
+    const state = st.state === "failed" && i === st.step ? "bad" : i < st.step || st.state.startsWith("done") ? "ok" : i === st.step && st.state === "running" ? "now" : "";
+    steps.append(el("li", s, state));
+  });
+  if (st.state === "failed") { $("err").hidden = false; $("err").textContent = "Stopped: " + st.error; return true; }
+  if (!st.state.startsWith("done")) return false;
+
+  $("progress").hidden = true; $("result").hidden = false;
+  const ok = st.state === "done";
+  $("verdict").textContent = ok ? "Upload-ready. Every check passed." : "Built, but a check failed — see below before uploading.";
+  $("verdict").className = "verdict " + (ok ? "good" : "warn");
+  $("zip").href = base + "/download";
+  if (st.preview) $("preview").src = base + "/file/" + st.preview;
+  const files = $("files"); files.innerHTML = "";
+  for (const [label, key] of [["Interior (upload)", "interior"], ["Cover (upload)", "cover"], ["Ebook (upload)", "epub"]]) {
+    const li = el("li"); li.append(el("span", label + " ", "lbl"));
+    const a = el("a", st.files[key]); a.href = base + "/file/" + st.files[key]; li.append(a); files.append(li);
+  }
+  const specs = $("specs"); specs.innerHTML = "";
+  for (const [k, v] of [["Page count", st.pages + " (must match exactly)"], ["Trim", st.trim.replace("x", "″ × ") + "″"],
+                        ["Spine width", st.spine.toFixed(3) + "″"], ["Words", st.words.toLocaleString()]]) {
+    specs.append(el("dt", k)); specs.append(el("dd", v));
+  }
+  const checks = $("checks"); checks.innerHTML = "";
+  st.checks.forEach(c => { const li = el("li", c.name, c.ok ? "ok" : "bad"); if (!c.ok) li.append(el("div", c.detail.split("\n").slice(-2).join(" "), "detail")); checks.append(li); });
+  const notes = $("notes"); notes.innerHTML = ""; st.notes.forEach(n => notes.append(el("li", n)));
+  const toc = $("toc"); toc.innerHTML = ""; st.toc.forEach(t => toc.append(el("li", t || "(untitled section)")));
+  return true;
+}
+async function poll() {
+  const r = await fetch(base + "/status"); const st = await r.json();
+  if (!render(st)) setTimeout(poll, 1000);
+}
+poll();
+</script>
+</body>
+</html>

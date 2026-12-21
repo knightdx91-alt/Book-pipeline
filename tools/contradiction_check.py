@@ -80,8 +80,13 @@ def check_text(text):
     try:
         import yaml
         data = yaml.safe_load(text) or {}
-    except Exception:
+    except Exception as exc:
         # Hand-edited files that are not strict YAML: read the counters and flags as text instead.
+        # Say so loudly: a file that USED to parse and has just been broken by an edit must not pass
+        # silently (found on The Brilliant Mind, 2026-11-18, when a bad quote broke ENTITY_STATE.yaml).
+        first = str(exc).splitlines()[0] if str(exc) else type(exc).__name__
+        print(f"  WARNING: ENTITY_STATE.yaml is not valid YAML ({first}); fell back to a text scan, "
+              f"which can miss contradictions. Fix the YAML if this file normally parses.", file=sys.stderr)
         counted = max([int(m) for m in re.findall(r"(?m)^\s*open_contradictions:\s*(\d+)", text)] or [0])
         found = [f"line {text[:m.start()].count(chr(10)) + 1}: flag UNRESOLVED"
                  for m in re.finditer(r"""(?mi)^\s*-?\s*(?:flag|status):\s*["']?(?:unresolved|open)\b""", text)]

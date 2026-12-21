@@ -4,6 +4,11 @@ Manuscript → EPUB + print PDFs → IngramSpark. Everything here was learned by
 books, including the rejections. The specs are fussier than they look, and the spine is the
 one dimension a reprint cannot fix.
 
+> **Not a pipeline book? Use Press.** `python3 app/server.py` is a web app that takes a
+> manuscript in any common format (Word, PDF, RTF, ODT, EPUB, Markdown, text, Pages…) and
+> returns everything below — interior, cover wrap, EPUB, ebook cover and an upload report —
+> built with the same tools this page describes. See [app/README.md](../app/README.md).
+
 ## What IngramSpark actually wants
 
 Three files per title, and they are not the files you'd guess:

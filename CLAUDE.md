@@ -23,6 +23,7 @@ of the pipeline and every book uses it — no per-book duplication.
 ├── docs/                ← the reference documentation (see above)
 ├── tools/               ← shared tools: install.sh + doctor.sh, new-book.sh / new-series.sh,
 │                           make_epub.py, make_noicc.sh, collect_completed.py, review scripts, apodictic
+├── app/                 ← Press: web app — upload any manuscript, get the IngramSpark set
 ├── books/
 │   ├── _template/       ← scaffold a new book copies from (NOT a book)
 │   ├── _series-template/← scaffold a new SERIES copies from (NOT a series)
@@ -70,6 +71,15 @@ the web environment).
    current** — a new named character gets an entry the moment they appear, and the TIC
    BUDGET (≤2–3 tic-bearers per book, no shared devices) is a hard ceiling. See
    [docs/CHARACTER-BIBLE.md](docs/CHARACTER-BIBLE.md).
+
+## Press — the upload web app (`app/`)
+
+`python3 app/server.py` serves a form: upload a manuscript in any common format, fill in title /
+author / ISBNs / trim / paper / back copy / optional front art, and get back the grayscale no-ICC
+interior, the CMYK no-ICC cover wrap, an epubcheck-valid EPUB and a report. It reuses
+`tools/compose_wrap.py`, `tools/make_noicc.sh` and `tools/check_upload_pdf.py`.
+`python3 app/tests/smoke_test.py` must pass after any change to `app/` or those tools.
+Details: [app/README.md](app/README.md).
 
 ## Starting a new book
 
