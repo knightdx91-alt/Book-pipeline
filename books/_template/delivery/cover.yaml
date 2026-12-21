@@ -92,3 +92,6 @@ author_block:                   # omit the whole block to leave it off the cover
   bio: ~
 
 barcode: {enabled: true, width: 1.9, height: 1.1}
+# barcode: {enabled: true, reserve_only: true, width: 1.755, height: 1.0}
+#                               # keep a clear white box but draw no bars -- for IngramSpark's own
+#                               # barcode, copied in afterwards from its cover template

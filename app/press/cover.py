@@ -155,10 +155,15 @@ def ebook_cover(front_png, out_jpg, trim):
     return out_jpg
 
 
-def build_wrap(book, pages, front_png, jobdir, out_pdf, palette=None):
-    """Write a cover.yaml for compose_wrap.py and run it. → (stdout text, spine inches)."""
+def build_wrap(book, pages, front_png, jobdir, out_pdf, palette=None, template=None,
+               template_barcode=False):
+    """Write a cover.yaml for compose_wrap.py and run it. → (stdout text, spine inches).
+
+    With an IngramSpark `template` (press.template.read), its measured spine replaces the
+    paper-factor estimate, and with `template_barcode` the barcode box is sized to the
+    template's and left clear for IngramSpark's own barcode to be copied in."""
     tw, th = TRIMS[book.trim][:2]
-    spine = spine_inches(pages, book.paper)
+    spine = template["spine"] if template else spine_inches(pages, book.paper)
     sp_pt = spine * 72
     pal = palette or dict(zip(("bg", "primary", "secondary", "accent"),
                               THEMES.get(book.cover_theme, THEMES["midnight"])))
@@ -186,7 +191,7 @@ def build_wrap(book, pages, front_png, jobdir, out_pdf, palette=None):
 
     cfg = {
         "pages": pages,
-        "paper": {"stock": book.paper},
+        "paper": {"factor": spine / pages} if template else {"stock": book.paper},
         "isbn": book.print_isbn or None,
         "barcode": {"enabled": bool(book.print_isbn), "width": 1.9, "height": 1.1},
         "metadata": {"title": book.title, "author": book.author},
@@ -205,6 +210,10 @@ def build_wrap(book, pages, front_png, jobdir, out_pdf, palette=None):
         },
         "back": {"frame_gap": 0.28, "blocks": blocks},
     }
+    if template_barcode and template and template.get("barcode"):
+        bx0, by0, bx1, by1 = template["barcode"]
+        cfg["barcode"] = {"enabled": True, "reserve_only": True,
+                          "width": round(bx1 - bx0, 4), "height": round(by1 - by0, 4)}
     if book.bio.strip():
         cfg["author_block"] = {"name": book.author, "bio": _cover_markup(book.bio.strip()[:400])}
     cfg_path = os.path.join(jobdir, "cover.yaml")

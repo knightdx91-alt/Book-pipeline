@@ -56,7 +56,38 @@ Either way the wrap is built by the pipeline's own `tools/compose_wrap.py` (spin
 = pages × paper factor, EAN-13 from the print ISBN, back-cover copy and author block),
 converted by `tools/make_noicc.sh` and preflighted by `tools/check_upload_pdf.py` — the
 same tools the pipeline's own books ship with, so a fix there is a fix here. Spine text is
-left off spines under ¼″, where IngramSpark's fold clearance leaves no room for it.
+left off spines under ¼″, where IngramSpark's fold clearance leaves no room for it. With
+IngramSpark's cover template uploaded (below), its measured spine replaces the estimate.
+
+## IngramSpark's cover template
+
+The spine on the first build is an estimate (page count × paper caliper). The authoritative
+number is in the cover template IngramSpark generates for the exact book, and that needs the
+final page count, so it is a second step. The job page lists the exact values to enter in
+IngramSpark's Cover Template Generator (ISBN, Paperback / Perfect Bound, trim, Black & White
+on the chosen paper, page count, PDF). It arrives by email. The author uploads it on the job
+page, or on the first form if they already have it, and the whole set is rebuilt against it
+in seconds.
+
+`press/template.py` reads it from its vector geometry. Its labels are outlined, so there is no
+text, but the three blue bleed panels (back / spine / front), the pink safe areas and the white
+barcode box are clean shapes. The generator's file name
+(`<ISBN>-IngramSpark-PerfectBound-cover-template-<trim>-<pages>pp-<paper>.pdf`) adds ISBN,
+page count and paper.
+
+- **Checked:** trim, page count, ISBN and paper must match the build. If any differs, the
+  template is not used, a check fails, and the page says to make a new one (usually the page
+  count changed). A renamed file falls back to judging the page count from the spine.
+- **Used:** the wrap is built to the template's art box and its measured spine. That matches
+  the tight full-bleed size IngramSpark accepts, not the 15″×12″ template page.
+- **Barcode:** IngramSpark's own vector barcode is copied out of the template into a box that
+  `compose_wrap.py` reserves (`barcode.reserve_only`). Or the author can choose to have one
+  generated from the ISBN, with no price add-on.
+- **Proof:** `-cover-on-template.png` draws the template's trim, folds and safe areas over
+  the finished cover.
+
+Geometry measured from two real templates used for accepted uploads. `tests/fake_template.py`
+reproduces it for the tests, so no real ISBN ships in the repo.
 
 ## How it decides "ready"
 

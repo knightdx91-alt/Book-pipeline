@@ -78,6 +78,11 @@
         <span class="drop-main" id="art-name">Front cover art (optional)</span>
         <span class="hint">At least 1838 × 2775 px for a 6×9 at 300 ppi. Keep the title away from the edges. The back and spine are built for you and colour-matched to it.</span>
       </label>
+      <label class="drop small" style="margin-top:12px">
+        <input type="file" name="template" accept=".pdf" id="tpl">
+        <span class="drop-main" id="tpl-name">IngramSpark cover template (optional)</span>
+        <span class="hint">Already have the PDF IngramSpark emailed you for this book? Add it and the cover is built to its exact spine. No template yet? You’ll get step-by-step instructions after the build — it needs the final page count.</span>
+      </label>
       <fieldset class="themes" id="themes">
         <legend>No art yet? Pick a typographic cover</legend>
         {% for k, t in themes.items() %}
@@ -104,7 +109,7 @@
 </main>
 
 <script>
-for (const [inp, out] of [["ms", "ms-name"], ["art", "art-name"]]) {
+for (const [inp, out] of [["ms", "ms-name"], ["art", "art-name"], ["tpl", "tpl-name"]]) {
   const i = document.getElementById(inp), o = document.getElementById(out);
   i.addEventListener("change", () => { if (i.files[0]) { o.textContent = i.files[0].name; o.parentElement.classList.add("has"); } });
 }

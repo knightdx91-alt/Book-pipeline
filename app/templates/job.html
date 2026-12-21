@@ -29,10 +29,51 @@
       </div>
     </section>
 
+    <section class="card tpl" id="tpl-todo" hidden>
+      <h2><span class="n">2</span> Last step: check the cover against IngramSpark’s template</h2>
+      <p>IngramSpark makes a cover template for your exact book. It carries the <strong>official spine width</strong> — the one measurement a reprint cannot fix. Upload it here and the cover is rebuilt to it and checked.</p>
+      <p class="tpl-bad" id="tpl-bad" hidden></p>
+      <ol class="howto">
+        <li>Sign in to <strong>IngramSpark</strong>. Open <strong>Help → Cover Template Generator</strong> (it is also under <strong>My Tools</strong>). <a href="https://help.ingramspark.com/hc/en-us/articles/35303841585933-Cover-Template-Generator" target="_blank" rel="noopener">IngramSpark’s guide</a></li>
+        <li>Enter exactly:
+          <dl class="specs tight" id="tpl-values"></dl>
+        </li>
+        <li>Submit. The template arrives <strong>by email</strong> as a PDF — allow up to two hours. Do not open and re-save it in another program; upload the file as it came.</li>
+        <li>Upload it here:</li>
+      </ol>
+      <form method="post" action="{{ url_for('job_template', job_id=job_id) }}" enctype="multipart/form-data" class="tpl-form" id="tpl-form">
+        <label class="drop small">
+          <input type="file" name="template" accept=".pdf" required id="tpl-file">
+          <span class="drop-main" id="tpl-name">Choose the template PDF</span>
+          <span class="hint">e.g. 979…-IngramSpark-PerfectBound-cover-template-6x9-294pp-creme.pdf</span>
+        </label>
+        <fieldset class="radios">
+          <legend>Barcode</legend>
+          <label class="check"><input type="radio" name="template_barcode" value="template" checked> Use IngramSpark’s barcode from the template <span class="hint">(recommended — made for your ISBN)</span></label>
+          <label class="check"><input type="radio" name="template_barcode" value="mine"> Generate one from my ISBN <span class="hint">(no price code)</span></label>
+        </fieldset>
+        <button type="submit">Rebuild the cover to this template</button>
+      </form>
+    </section>
+
+    <section class="card tpl done" id="tpl-done" hidden>
+      <h2>✓ Cover matches your IngramSpark template</h2>
+      <p id="tpl-summary"></p>
+      <figure><img id="tpl-proof" alt="Your cover with IngramSpark's template laid over it"><figcaption class="hint">Your cover with the template laid over it. Background must reach every outer edge (blue); title, text and barcode must sit inside the pink.</figcaption></figure>
+      <details><summary>Upload a different template</summary>
+        <form method="post" action="{{ url_for('job_template', job_id=job_id) }}" enctype="multipart/form-data" class="tpl-form">
+          <input type="file" name="template" accept=".pdf" required>
+          <label class="check"><input type="radio" name="template_barcode" value="template" checked> IngramSpark’s barcode</label>
+          <label class="check"><input type="radio" name="template_barcode" value="mine"> Mine</label>
+          <button type="submit">Rebuild</button>
+        </form>
+      </details>
+    </section>
+
     <section class="card">
       <h2>Enter these on IngramSpark</h2>
       <dl class="specs" id="specs"></dl>
-      <p class="hint">Before approving the proof, download IngramSpark’s cover template for your ISBN, trim, paper and page count, and check its spine width matches the one above.</p>
+      <p class="hint" id="spine-hint">The spine above is an estimate from the paper stock until you check it against IngramSpark’s template (step 2).</p>
     </section>
 
     <section class="card">
@@ -68,7 +109,10 @@ function render(st) {
 
   $("progress").hidden = true; $("result").hidden = false;
   const ok = st.state === "done";
-  $("verdict").textContent = ok ? "Upload-ready. Every check passed." : "Built, but a check failed — see below before uploading.";
+  const matched = st.template && st.template.used;
+  $("verdict").textContent = !ok ? "Built, but a check failed — see below before uploading."
+    : matched ? "Upload-ready. Every check passed, and the cover is built to your IngramSpark template."
+    : "Files built and every check passed. One step left: check the cover against IngramSpark’s template (below).";
   $("verdict").className = "verdict " + (ok ? "good" : "warn");
   $("zip").href = base + "/download";
   if (st.preview) $("preview").src = base + "/file/" + st.preview;
@@ -82,12 +126,34 @@ function render(st) {
                         ["Spine width", st.spine.toFixed(3) + "″"], ["Words", st.words.toLocaleString()]]) {
     specs.append(el("dt", k)); specs.append(el("dd", v));
   }
+  // the template step
+  $("tpl-todo").hidden = matched; $("tpl-done").hidden = !matched; $("spine-hint").hidden = matched;
+  const paper = st.paper === "white50" ? "White" : "Creme";
+  const tv = $("tpl-values"); tv.innerHTML = "";
+  for (const [k, v] of [["ISBN", st.isbn || "your print ISBN"], ["Binding", "Paperback — Perfect Bound"],
+                        ["Trim size", st.trim.replace("x", " × ") + " in"], ["Interior", "Black & White, " + paper + " paper"],
+                        ["Page count", String(st.pages)], ["File type", "PDF"]]) {
+    tv.append(el("dt", k)); tv.append(el("dd", v));
+  }
+  if (st.template && !st.template.used) {
+    $("tpl-bad").hidden = false;
+    $("tpl-bad").textContent = st.template.error ? "That file could not be used: " + st.template.error
+      : "The template you uploaded does not match this book (see Checks below). Make a new one with the values below — usually the page count changed.";
+  }
+  if (matched) {
+    $("tpl-summary").textContent = "Spine " + st.template.spine.toFixed(3) + "″, taken from the template. Barcode: "
+      + (st.template.barcode === "template" ? "IngramSpark’s own, from the template." : "generated from your ISBN.");
+    if (st.template.proof) $("tpl-proof").src = base + "/file/" + st.template.proof;
+  }
   const checks = $("checks"); checks.innerHTML = "";
   st.checks.forEach(c => { const li = el("li", c.name, c.ok ? "ok" : "bad"); if (!c.ok) li.append(el("div", c.detail.split("\n").slice(-2).join(" "), "detail")); checks.append(li); });
   const notes = $("notes"); notes.innerHTML = ""; st.notes.forEach(n => notes.append(el("li", n)));
   const toc = $("toc"); toc.innerHTML = ""; st.toc.forEach(t => toc.append(el("li", t || "(untitled section)")));
   return true;
 }
+const tf = document.getElementById("tpl-file");
+tf.addEventListener("change", () => { if (tf.files[0]) { $("tpl-name").textContent = tf.files[0].name; tf.parentElement.classList.add("has"); } });
+document.querySelectorAll(".tpl-form").forEach(f => f.addEventListener("submit", () => { const b = f.querySelector("button"); b.disabled = true; b.textContent = "Rebuilding…"; }));
 async function poll() {
   const r = await fetch(base + "/status"); const st = await r.json();
   if (!render(st)) setTimeout(poll, 1000);

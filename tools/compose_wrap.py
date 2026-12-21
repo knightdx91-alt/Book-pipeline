@@ -735,7 +735,7 @@ def build(book_dir, config_path=None, out_path=None):
     # Everything that can be known from the config alone is checked here, so a
     # bad config fails on the config and never half-builds a wrap.
     isbn = cfg.get("isbn")
-    if cfg["barcode"].get("enabled", True):
+    if cfg["barcode"].get("enabled", True) and not cfg["barcode"].get("reserve_only"):
         if not isbn:
             sys.exit("ERROR: barcode is enabled but no 'isbn' is set. Use the PRINT "
                      "ISBN (not the eBook one), or set barcode.enabled: false if "
@@ -870,19 +870,24 @@ def build(book_dir, config_path=None, out_path=None):
 
     # 6) EAN-13, bottom-right of the back panel. No price add-on -- IngramSpark
     #    sets price per market, and a baked-in price is a reprint to change.
+    #    barcode.reserve_only: keep the box clear and white, draw no bars -- for a barcode
+    #    placed afterwards (e.g. IngramSpark's own, copied out of its cover template).
     if bc_cfg.get("enabled", True):
         bx = (spine_x0 - SAFE - barcode_w) * inch
         by = (BLEED + SAFE) * inch
         c.setFillColor(Color(1, 1, 1))
         c.rect(bx, by, barcode_w * inch, barcode_h * inch, fill=1, stroke=0)
-        png = render_ean13(isbn, workdir)
+        png = None if bc_cfg.get("reserve_only") else render_ean13(isbn, workdir)
+        if bc_cfg.get("reserve_only"):
+            print(f"  barcode  box reserved ({barcode_w}x{barcode_h}\"), no bars drawn -- "
+                  "place the supplied barcode into it")
         if png:
             pad_x, pad_y = float(bc_cfg["pad_x"]) * inch, float(bc_cfg["pad_y"]) * inch
             c.drawImage(png, bx + pad_x, by + pad_y,
                         barcode_w * inch - 2 * pad_x, barcode_h * inch - 2 * pad_y,
                         preserveAspectRatio=True, anchor="c", mask=None)
             os.remove(png)
-        else:
+        elif not bc_cfg.get("reserve_only"):
             print("  WARNING: python-barcode not installed -- drawing a placeholder "
                   "box, NOT a scannable barcode. Do not upload this.", file=sys.stderr)
             c.setFillColor(Color(0.45, 0.45, 0.45))

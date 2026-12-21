@@ -8,6 +8,10 @@ one dimension a reprint cannot fix.
 > manuscript in any common format (Word, PDF, RTF, ODT, EPUB, Markdown, text, Pages…) and
 > returns everything below — interior, cover wrap, EPUB, ebook cover and an upload report —
 > built with the same tools this page describes. See [app/README.md](../app/README.md).
+> It also reads **IngramSpark's cover template PDF**. It tells the author exactly what to enter in
+> the generator, then rebuilds the wrap to the template's measured spine and checks trim, page
+> count, ISBN and paper against it. `tools/compose_wrap.py` has `barcode.reserve_only` for this:
+> it keeps the barcode box clear for IngramSpark's own barcode.
 
 ## What IngramSpark actually wants
 

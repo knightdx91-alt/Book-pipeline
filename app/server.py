@@ -61,6 +61,9 @@ def build():
     art = request.files.get("art")
     if art and art.filename and os.path.splitext(art.filename)[1].lower() not in ART_TYPES:
         errors.append("Cover art must be a JPG, PNG, TIFF or WebP image.")
+    tfile = request.files.get("template")
+    if tfile and tfile.filename and not tfile.filename.lower().endswith(".pdf"):
+        errors.append("The IngramSpark cover template must be the PDF they emailed you.")
     if errors:
         return render_template("index.html", trims=TRIMS, themes=THEMES,
                                accept=",".join(SUPPORTED), errors=errors, form=form), 400
@@ -73,8 +76,38 @@ def build():
     if art and art.filename:
         art_path = os.path.join(job.src, "art-" + (secure_filename(art.filename) or "front.png"))
         art.save(art_path)
+    t_path = t_name = None
+    if tfile and tfile.filename:
+        t_path, t_name = _save_template(job, tfile)
+    job.save_inputs(ms_path, book, art_path, t_path, t_name,
+                    form.get("template_barcode", "template") == "template")
     job._set(state="queued", step=0, title=book.title, log=[])
-    pool.submit(job.run, ms_path, book, art_path)
+    pool.submit(job.run_saved)
+    return redirect(url_for("job_page", job_id=job_id))
+
+
+def _save_template(job, f):
+    path = os.path.join(job.src, "ingramspark-cover-template.pdf")
+    f.save(path)
+    return path, f.filename        # the original name carries ISBN / trim / pages / paper
+
+
+@app.post("/job/<job_id>/template")
+def job_template(job_id):
+    """Rebuild the whole set against IngramSpark's cover template (a few seconds)."""
+    job = job_or_404(job_id)
+    st = job.status()
+    if st.get("state") in ("queued", "running"):
+        return redirect(url_for("job_page", job_id=job_id))
+    f = request.files.get("template")
+    if not f or not f.filename.lower().endswith(".pdf"):
+        abort(400, "Upload the cover template PDF IngramSpark emailed you.")
+    m = job.inputs()
+    t_path, t_name = _save_template(job, f)
+    job.save_inputs(m["manuscript"], m["book"], m["art"], t_path, t_name,
+                    request.form.get("template_barcode", "template") == "template")
+    job._set(state="queued", step=0, log=[], checks=[], bundle=None)
+    pool.submit(job.run_saved)
     return redirect(url_for("job_page", job_id=job_id))
 
 

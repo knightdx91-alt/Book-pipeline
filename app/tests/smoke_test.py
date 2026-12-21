@@ -51,6 +51,42 @@ def sample_markdown(chapters=14):
     return "\n".join(out)
 
 
+def template_cases(job, ms_path, book, st, td):
+    """Rebuild against IngramSpark-style cover templates: matching, stale, renamed."""
+    import fake_template
+    import pymupdf
+    from press.template import read
+    bad = []
+    pages, trim = st["pages"], tuple(float(v) for v in book.trim.split("x"))
+    spine = round(pages * 0.00225, 3)
+    isbn = "9781234567897"
+    cases = [("matching", fake_template.make(td, isbn, pages, spine, trim), True),
+             ("stale page count", fake_template.make(td, isbn, pages + 24, round((pages + 24) * 0.00225, 3), trim), False),
+             ("renamed", fake_template.make(td, isbn, pages, spine, trim, name="my-template.pdf"), True)]
+    for label, tpath, should_match in cases:
+        job.save_inputs(ms_path, book, None, tpath, os.path.basename(tpath), True)
+        job.run_saved()
+        s2 = job.status()
+        t = s2.get("template") or {}
+        if bool(t.get("used")) != should_match:
+            bad.append(f"template {label}: used={t.get('used')} state={s2['state']} {s2.get('error', '')}")
+            continue
+        if should_match:
+            if s2["state"] != "done" or t.get("barcode") != "template" or not t.get("proof"):
+                bad.append(f"template {label}: {s2['state']} {t}")
+                continue
+            w = pymupdf.open(os.path.join(job.out, s2["files"]["cover"]))[0].rect.width / 72
+            want = read(tpath)["art_box"]
+            if abs(w - (want[2] - want[0])) > 0.002:
+                bad.append(f"template {label}: wrap {w:.4f}\" wide, template art box {want[2] - want[0]:.4f}\"")
+                continue
+        elif s2["state"] != "done_with_problems":
+            bad.append(f"template {label}: a mismatched template must fail a check, got {s2['state']}")
+            continue
+        print(f"ok  template: {label:17} → {'built to it' if should_match else 'refused, check failed'}")
+    return bad
+
+
 def main():
     failures = []
     assert isbn13_ok("978-1-23456-789-7") and not isbn13_ok("978-1-23456-789-0")
@@ -94,6 +130,8 @@ def main():
                     failures.append(f"{ext}: missing {k}")
             print(f"ok  {ext:6} {st['pages']:4} pp  spine {st['spine']:.3f}\"  {book.trim}  "
                   f"{len(st['checks'])} checks")
+            if i == 0:
+                failures += template_cases(job, path, book, st, td)
     if failures:
         print("\nFAILED:\n  " + "\n  ".join(failures))
         sys.exit(1)

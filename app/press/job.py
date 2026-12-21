@@ -26,7 +26,10 @@ import time
 import traceback
 import zipfile
 
+from dataclasses import asdict
+
 from . import cover as coverlib
+from . import template as tpl
 from .epub import build_epub
 from .ingest import ingest
 from .interior import build_interior, TRIMS
@@ -36,6 +39,14 @@ TOOLS = coverlib.TOOLS
 
 STEPS = ["Reading manuscript", "Typesetting interior", "Converting interior for print",
          "Building cover", "Converting cover for print", "Building ebook", "Checking files"]
+
+
+TEMPLATE_HOWTO = (
+    "Get it from your IngramSpark account (Help → Cover Template Generator, or My Tools), "
+    "entering: ISBN {isbn}; Paperback, Perfect Bound; trim {trim}; Black & White interior on "
+    "{paper} paper; page count {pages}; file type PDF; your email. It arrives by email (allow up "
+    "to two hours). Upload that PDF on this job's page and the cover is rebuilt to its exact "
+    "spine and checked against it.")
 
 
 def isbn13_ok(s):
@@ -79,17 +90,53 @@ class Job:
         self._set(log=st["log"])
 
     # ------------------------------------------------------------------ run
-    def run(self, manuscript_path, book: BookInfo, art_path=None):
+    # ------------------------------------------------------------------ inputs
+    @property
+    def meta_path(self):
+        return os.path.join(self.root, "inputs.json")
+
+    def save_inputs(self, manuscript_path, book, art_path=None, template_path=None,
+                    template_name=None, template_barcode=True):
+        json.dump({"manuscript": manuscript_path, "art": art_path, "book": asdict(book),
+                   "template": template_path, "template_name": template_name,
+                   "template_barcode": template_barcode},
+                  open(self.meta_path, "w"), indent=1)
+
+    def inputs(self):
+        m = json.load(open(self.meta_path))
+        m["book"] = BookInfo(**m["book"])
+        return m
+
+    def run_saved(self):
+        m = self.inputs()
+        self.run(m["manuscript"], m["book"], m["art"], m.get("template"),
+                 m.get("template_name"), m.get("template_barcode", True))
+
+    def run(self, manuscript_path, book: BookInfo, art_path=None, template_path=None,
+            template_name=None, template_barcode=True):
         try:
-            self._run(manuscript_path, book, art_path)
+            self._run(manuscript_path, book, art_path, template_path, template_name, template_barcode)
         except Exception as exc:                      # the page shows it; the log keeps the trace
             open(os.path.join(self.work, "error.txt"), "w").write(traceback.format_exc())
             self._set(state="failed", error=str(exc))
 
-    def _run(self, manuscript_path, book, art_path):
+    def _run(self, manuscript_path, book, art_path, template_path=None, template_name=None,
+             template_barcode=True):
         name = slug(book.title)
         files, checks = {}, []
-        self._set(state="running", step=0, started=time.time())
+        self._set(state="running", step=0, started=time.time(), template=None)
+
+        # IngramSpark's cover template, read first: it can supply the print ISBN
+        t, t_error = None, None
+        if template_path:
+            try:
+                t = tpl.read(template_path, template_name)
+            except tpl.TemplateError as exc:
+                t_error = str(exc)
+            if t and not book.print_isbn and t["name"].get("isbn"):
+                d = t["name"]["isbn"]
+                book.print_isbn = f"{d[:3]}-{d[3:]}"
+                self._log(f"Print ISBN {d} taken from the cover template's file name.")
 
         # 1 — manuscript
         ms = ingest(manuscript_path)
@@ -122,8 +169,27 @@ class Job:
             palette = None
             art_note = f"a typographic cover (theme: {book.cover_theme})"
         wrap_rgb = os.path.join(self.work, "cover-wrap.pdf")
-        wrap_log, spine = coverlib.build_wrap(book, pages, front, self.work, wrap_rgb, palette)
-        self._log(f"Cover: {art_note}, spine {spine:.3f}\".")
+        t_checks, use_t = [], False
+        if t_error:
+            t_checks.append((False, "Cover template could not be read: " + t_error))
+        elif t:
+            t_checks = tpl.check(t, book, pages)
+            use_t = all(ok for ok, _ in t_checks)
+        t_barcode = bool(use_t and template_barcode and t["barcode"])
+        wrap_log, spine = coverlib.build_wrap(book, pages, front, self.work, wrap_rgb, palette,
+                                              template=t if use_t else None,
+                                              template_barcode=t_barcode)
+        if t_barcode:
+            placed = os.path.join(self.work, "cover-wrap-barcode.pdf")
+            tpl.overlay_barcode(wrap_rgb, t, {"safe": 0.375}, placed)
+            os.replace(placed, wrap_rgb)
+        align = None
+        if use_t:
+            align = os.path.join(self.out, f"{name}-cover-on-template.png")
+            tpl.alignment_proof(wrap_rgb, t, align)
+            self._log(f"Cover: built to your IngramSpark template — spine {spine:.3f}\".")
+        else:
+            self._log(f"Cover: {art_note}, spine {spine:.3f}\".")
 
         # 5 — CMYK, no ICC
         self._set(step=4)
@@ -147,7 +213,11 @@ class Job:
         ok, out = self._fonts_embedded(interior)
         checks.append(("Interior fonts all embedded", ok, out))
         checks.append(("Even page count", pages % 2 == 0, f"{pages} pages"))
-        if book.print_isbn:
+        for ok, msg in t_checks:
+            checks.append(("Cover template — " + msg, ok, msg))
+        if t_barcode:
+            checks.append(("Barcode: IngramSpark's own, copied from your template", True, ""))
+        elif book.print_isbn:
             placeholder = "placeholder box" in wrap_log
             checks.append(("Scannable EAN-13 barcode on the back cover", not placeholder,
                            "python-barcode is not installed on this server: the cover has a "
@@ -156,7 +226,13 @@ class Job:
         if epub_ok is not None:
             checks.append(("EPUB validates (epubcheck)", epub_ok, epub_out))
 
-        report = self._report(book, ms, info, spine, art_note, wrap_log, checks, files)
+        t_status = None
+        if template_path:
+            t_status = {"used": use_t, "error": t_error,
+                        "spine": t["spine"] if t else None, "name": t["name"] if t else {},
+                        "barcode": "template" if t_barcode else ("mine" if book.print_isbn else None),
+                        "proof": os.path.basename(align) if align else None}
+        report = self._report(book, ms, info, spine, art_note, wrap_log, checks, files, t_status)
         open(os.path.join(self.out, "REPORT.md"), "w", encoding="utf-8").write(report)
         bundle = os.path.join(self.root, f"{name}-upload-ready.zip")
         with zipfile.ZipFile(bundle, "w", zipfile.ZIP_DEFLATED) as z:
@@ -168,7 +244,8 @@ class Job:
                   files={k: os.path.basename(v) for k, v in files.items()},
                   preview=os.path.basename(preview) if os.path.exists(preview) else None,
                   checks=[{"name": n, "ok": o, "detail": d[-600:]} for n, o, d in checks],
-                  trim=book.trim, notes=ms.notes, words=ms.words, sections=len(ms.sections),
+                  trim=book.trim, paper=book.paper, isbn=book.print_isbn, template=t_status,
+                  notes=ms.notes, words=ms.words, sections=len(ms.sections),
                   toc=[s.toc_label for s in ms.sections])
 
     # ------------------------------------------------------------------ helpers
@@ -206,7 +283,7 @@ class Job:
         msgs = [f"{m.level} {m.id}: {m.message}" for m in r.messages if m.level in ("ERROR", "FATAL")]
         return r.valid, "\n".join(msgs[:20]) or "valid"
 
-    def _report(self, book, ms, info, spine, art_note, wrap_log, checks, files):
+    def _report(self, book, ms, info, spine, art_note, wrap_log, checks, files, t_status=None):
         tw, th = TRIMS[book.trim][:2]
         paper = {"white50": "White, 50 lb", "cream50": "Cream (Groundwood), 50 lb"}[book.paper]
         L = [f"# {book.title} — upload report", "",
@@ -236,12 +313,22 @@ class Job:
         L += ["", "### Contents as detected", ""] + [f"1. {s.toc_label or '(untitled section)'}" for s in ms.sections]
         L += ["", "## Cover", "",
               f"- Front: {art_note}",
-              f"- Spine: {spine:.3f}\" ({info['pages']} pp × {coverlib.PAPER_FACTOR[book.paper]}\"/page, {book.paper})"
+              (f"- Spine: {spine:.3f}\" — measured from your IngramSpark template"
+               if t_status and t_status["used"] else
+               f"- Spine: {spine:.3f}\" ({info['pages']} pp × {coverlib.PAPER_FACTOR[book.paper]}\"/page, "
+               f"{book.paper}) — an estimate until checked against IngramSpark's template")
               + ("" if spine >= 0.25 else " — too thin for spine text (under 1/4\"), so the spine is left plain"),
-              f"- Barcode: {'EAN-13 from the print ISBN' if book.print_isbn else 'none (no print ISBN given) — leave the space for IngramSpark’s, or add the ISBN and rebuild'}",
-              "", "**Before you approve the proof:** download IngramSpark's own cover template for this "
-              "ISBN, trim, paper and page count, and check its spine width against the one above. "
-              "If they differ, the paper stock or page count entered there does not match this build.",
+              "- Barcode: " + ("IngramSpark's own, copied from your template"
+                               if t_status and t_status["barcode"] == "template" else
+                               "EAN-13 from the print ISBN, no price add-on" if book.print_isbn else
+                               "none (no print ISBN given) — add the ISBN, or upload your cover template"),
+              ""] + (["- Built to **your IngramSpark cover template** (its spine, its art box)"
+                      + (", with IngramSpark's own barcode from the template" if t_status["barcode"] == "template" else "")
+                      + ". See `-cover-on-template.png` for the alignment check."]
+                     if t_status and t_status["used"] else
+                     ["**Not yet checked against IngramSpark's cover template.** " + TEMPLATE_HOWTO.format(
+                         isbn=book.print_isbn or "your print ISBN", trim=f"{tw} x {th} in",
+                         paper="Creme" if book.paper == "cream50" else "White", pages=info["pages"])]) + [
               "", "<details><summary>Cover build log</summary>", "", "```", wrap_log, "```", "</details>", ""]
         return "\n".join(L)
 
